@@ -1,5 +1,6 @@
-// Blue Max duel: AI pilots. They only use what a human opponent could see:
-// position, heading, last maneuvers, smoke, fire and spins. Never your hidden damage or your chosen move.
+// Blue Max: AI pilots. They only use what a human opponent could see:
+// position, heading, last maneuvers, smoke, fire and spins. Never hidden damage or the player's chosen move.
+// AI pilots on one side do know each other's plans for the turn, so they can stay out of each other's line of fire.
 const AI = (() => {
   const B = typeof BM !== 'undefined' ? BM : require('./engine.js');
   const PILOTS = {
@@ -33,6 +34,7 @@ const AI = (() => {
     });
   }
   function fire(a, b, tail) {
+    if (B.dist(a, b) > 3) return 0;
     let t = 0;
     for (const gun of ['fwd', 'obs']) { const s = B.shot(a, b, gun, 'M', tail); if (s && s.value > 0) t += HARM[Math.min(30, s.value)]; }
     return t;
@@ -56,16 +58,17 @@ const AI = (() => {
     const near = d <= 6 ? 1 : 6 / d;
     return near * (2.6 * nose - 2.6 * theirs) - Math.max(0, d - 4) * 0.35;
   }
-  // Out of fuel or engine: stop circling and head for the home edge, which counts as an honorable exit.
+  // Out of fuel, engine or guns: stop circling and head for the home edge, which counts as an honorable exit.
   function solo(g, p, start) {
     const m = B.move(p.last);
-    if (start && (start.fuel < 3 || start.engine <= 0)) {
+    if (start && (start.fuel < 3 || start.engine <= 0 || (start.fwd < 1 && start.obs < 1))) {
       const c = p.q + Math.floor(p.r / 2), left = p.side === 'allied' ? c + 1 : g.board.w - c;
       const [x] = B.xy(...B.DIR[p.h]), facing = p.side === 'allied' ? -x : x;
       if (p.off) return left <= 0 ? 12 : -60;
       return -left * 2.5 + facing * 3 + (p.r <= 1 || p.r >= g.board.h - 2 ? -4 : 0);
     }
-    return room(g, p) - (m.stall ? 7 : 0) - (p.speed <= 1 ? 0.6 : 0);
+    const clears = start && start.jamF && m.tail === 'S' && !m.restricted ? 2 : 0; // a plain straight move gives a roll to clear the guns
+    return room(g, p) - (m.stall ? 7 : 0) - (p.speed <= 1 ? 0.6 : 0) + clears;
   }
   const pair = (me, foe, fear, tMe, tFoe) => fire(me, foe, tMe) - fear * fire(foe, me, tFoe) + position(me, foe);
 
@@ -87,26 +90,86 @@ const AI = (() => {
     return (best + Math.min(...col) / mine.length) / 2;
   }
 
-  // hint: 'L', 'S' or 'R' when this AI is tailing and the target has already committed.
-  function choose(g, seat, level, style, hint, rand = Math.random) {
-    const L = PILOTS[level], fear = STYLES[style], me = g.planes[seat], foe = seen(g.planes[1 - seat], g.rules === 'simplified');
-    const mine = options(g, me); let theirs = options(g, foe);
-    if (hint) { const t = theirs.filter(x => x.tailLetter === hint); if (t.length) theirs = t; }
-    const tMe = B.canTail(g.rules, g.planes[seat], g.planes[1 - seat]), tFoe = B.canTail(g.rules, g.planes[1 - seat], g.planes[seat]);
-    const own = mine.map(a => solo(g, a, me)), hers = theirs.map(b => solo(g, b));
-    const M = mine.map((a, i) => theirs.map(b => pair(a, b, level === 'rookie' ? 0.35 : fear, tMe, tFoe) + own[i]));
+  const foesOf = (g, p) => g.planes.filter(x => x.side !== p.side && !x.out);
+  const friendsOf = (g, p) => g.planes.filter(x => x.side === p.side && x !== p && !x.out);
 
-    // Each side guesses at the other in turn, so neither is easy to predict.
-    let q = new Array(theirs.length).fill(1 / theirs.length), p = null;
-    for (let k = 0; k < L.rounds; k++) {
-      p = soft(M.map(row => dot(row, q)), 2.5);
-      const q2 = soft(theirs.map((b, j) => hers[j] - M.reduce((s, row, i) => s + (row[j] - own[i]) * p[i], 0)), 2.5);
-      q = q.map((x, j) => (x + q2[j]) / 2);
+  // Teamwork: each AI pilot on a side picks an enemy to go after. Near, exposed or damaged-looking targets are best,
+  // a friend with an enemy on their tail is worth helping, and nobody piles on when others need attention.
+  // Returns a list by seat: the seat to go after, or null.
+  function targets(g, side) {
+    const team = g.planes.filter(p => p.side === side && !p.out), foes = g.planes.filter(p => p.side !== side && !p.out), out = g.planes.map(() => null), taken = {};
+    const want = (p, e) => {
+      const d = B.dist(p, e); let s = -d * 1.1 + position(p, e) * 0.8 + (e.smoke ? 1 : 0) + (e.spin ? 1.5 : 0) + (e.fire ? -1 : 0);
+      for (const f of team) if (f !== p) { const k = B.dist(e, f); if (k <= 4 && B.ahead(e, f) > 0 && B.ahead(f, e) < 0) s += 3.5; }
+      if (p.firedAt.includes(e.seat)) s += 1.5;
+      return s - (taken[e.seat] || 0) * 2.5 * Math.min(1, foes.length - 1);
+    };
+    for (const p of team.filter(p => p.pilot.kind === 'human')) { const e = foes.slice().sort((a, b) => B.dist(p, a) - B.dist(p, b))[0]; if (e) { out[p.seat] = e.seat; taken[e.seat] = 0.5; } }
+    const left = team.filter(p => p.pilot.kind !== 'human');
+    while (left.length && foes.length) {
+      let best = null;
+      for (const p of left) for (const e of foes) { const s = want(p, e); if (!best || s > best.s) best = { s, p, e }; }
+      out[best.p.seat] = best.e.seat; taken[best.e.seat] = (taken[best.e.seat] || 0) + 1; left.splice(left.indexOf(best.p), 1);
     }
-    let score = M.map(row => dot(row, q));
-    if (L.look) {
-      const top = score.map((s, i) => i).sort((a, b) => score[b] - score[a]).slice(0, 6);
-      const likely = q.map((s, j) => j).sort((a, b) => q[b] - q[a]).slice(0, 6), mass = likely.reduce((s, j) => s + q[j], 0);
+    return out;
+  }
+
+  // Who each AI pilot tails this turn, by seat. Prefers the plane it is going after, and never closes a circle.
+  function tails(g) {
+    const out = g.planes.map(() => null); if (g.rules === 'simplified') return out;
+    const goal = { allied: targets(g, 'allied'), central: targets(g, 'central') };
+    for (const p of g.planes) {
+      if (p.out || p.pilot.kind === 'human') continue;
+      const can = foesOf(g, p).filter(e => B.canTail(g.rules, p, e) && !B.closesCircle(out, p.seat, e.seat));
+      can.sort((a, b) => (b.seat === goal[p.side][p.seat]) - (a.seat === goal[p.side][p.seat]) || B.dist(p, a) - B.dist(p, b));
+      if (can.length) out[p.seat] = can[0].seat;
+    }
+    return out;
+  }
+
+  // Choose a move for the plane in one seat. info:
+  //   tail: the seat it is tailing, or null. hint: 'L', 'S' or 'R', the direction that target has committed to.
+  //   goal: the seat it is going after. plans: orders already chosen, by seat; only friends' plans are read.
+  function choose(g, seat, info = {}, rand = Math.random) {
+    const me = g.planes[seat], level = me.pilot.level || 'veteran', L = PILOTS[level], fear = STYLES[me.pilot.style || 'balanced'], open = B.open(g);
+    const real = foesOf(g, me), friends = friendsOf(g, me), alone = !friends.length && real.length === 1;
+    const goal = real.find(e => e.seat === info.goal) || real.slice().sort((a, b) => B.dist(me, a) - B.dist(me, b))[0];
+    const mine = options(g, me), own = mine.map(a => solo(g, a, me));
+    // Only planes that could matter this turn are worth reading: the goal and the nearest others within reach.
+    const others = real.filter(e => e !== goal && B.dist(me, e) <= 9).sort((a, b) => B.dist(me, a) - B.dist(me, b)).slice(0, 3);
+    // Where friends will be: their plan if it is known, otherwise straight ahead at the same speed.
+    const mates = friends.map(f => {
+      const o = info.plans && f.pilot.kind !== 'human' && info.plans[f.seat], x = o ? B.fly(f.q, f.r, f.h, o.code) : B.fly(f.q, f.r, f.h, f.speed >= 2 ? '3S2' : '2S1');
+      return { ...f, q: x.q, r: x.r, sure: !!o };
+    });
+    const clear = (a, b) => { const d = B.dist(a, b); return d < 2 || d > 3 || !mates.length ? 1 : B.blocker(mates, a, b) ? (B.blocker(mates.filter(m => m.sure), a, b) ? 0 : 0.6) : 1; };
+
+    const reads = [goal, ...others].filter(Boolean).map(e => {
+      const foe = seen(e, open), main = e === goal; let theirs = options(g, foe);
+      if (info.tail === e.seat && info.hint) { const t = theirs.filter(x => x.tailLetter === info.hint); if (t.length) theirs = t; }
+      const tMe = info.tail === e.seat, tFoe = B.canTail(g.rules, e, me), hers = theirs.map(b => solo(g, b));
+      // An enemy with several targets in reach is less likely to pick this one.
+      const share = alone ? 1 : 1 / Math.max(1, Math.min(2, [me, ...friends].filter(f => B.dist(f, e) <= B.dist(me, e) + 1).length));
+      const fears = level === 'rookie' ? 0.35 : fear;
+      const give = mine.map(a => theirs.map(b => { const f = fire(a, b, tMe); return f && f * clear(a, b); }));
+      const take = mine.map(a => theirs.map(b => fears * share * fire(b, a, tFoe)));
+      const M = mine.map((a, i) => theirs.map((b, j) => (main ? give[i][j] + position(a, b) : 0.9 * give[i][j] + 0.6 * position(a, b)) - take[i][j] + own[i]));
+      // Each side guesses at the other in turn, so neither is easy to predict.
+      let q = new Array(theirs.length).fill(1 / theirs.length);
+      for (let k = 0; k < (main ? L.rounds : Math.min(1, L.rounds)); k++) {
+        const p = soft(M.map(row => dot(row, q)), 2.5);
+        const q2 = soft(theirs.map((b, j) => hers[j] - share * M.reduce((s, row, i) => s + (row[j] - own[i]) * p[i], 0)), 2.5);
+        q = q.map((x, j) => (x + q2[j]) / 2);
+      }
+      return { theirs, M, q };
+    });
+    let score = mine.map((a, i) => reads.reduce((s, r) => s + dot(r.M[i], r.q) - own[i], own[i]));
+    // Two friends in one hex make one easy target area and spoil each other's shots.
+    score = score.map((s, i) => s - mates.reduce((t, m) => t + (m.sure && m.q === mine[i].q && m.r === mine[i].r ? 1 : 0), 0));
+    if (L.look && goal && B.dist(me, goal) <= 8) {
+      const { theirs, q } = reads[0], foe = seen(goal, open), wide = g.planes.length > 4 ? 4 : 6;
+      const top = score.map((s, i) => i).sort((a, b) => score[b] - score[a]).slice(0, wide);
+      const likely = q.map((s, j) => j).sort((a, b) => q[b] - q[a]).slice(0, wide), mass = likely.reduce((s, j) => s + q[j], 0);
       score = score.map((s, i) => {
         if (!top.includes(i)) return s - 50;
         if (mine[i].off) return s;
@@ -117,30 +180,54 @@ const AI = (() => {
     const w = soft(score, L.heat); let r = rand(), i = 0;
     while (i < w.length - 1 && (r -= w[i]) > 0) i++;
     const bursts = level === 'rookie' ? (rand() < 0.5 ? 'LLLL' : 'MMMM') : 'LLMM';
-    return { code: mine[i].last, bursts };
+    return { code: mine[i].last, bursts, tail: info.tail === undefined ? null : info.tail };
   }
+
+  // Orders for every AI plane that can commit now, by seat. A pilot who is tailing waits for the target's order and then
+  // learns only its direction. Call it again with the player's order filled in to finish the pilots who were waiting.
+  function plan(g, tail, orders = g.planes.map(() => null), rand = Math.random) {
+    const out = orders.slice(), goal = { allied: targets(g, 'allied'), central: targets(g, 'central') };
+    for (let again = true; again;) {
+      again = false;
+      for (const p of g.planes) {
+        if (p.out || out[p.seat] || p.pilot.kind === 'human') continue;
+        const t = tail[p.seat]; if (t !== null && !out[t]) continue;
+        out[p.seat] = choose(g, p.seat, { tail: t, hint: t === null ? null : B.move(out[t].code).tail, goal: t === null ? goal[p.side][p.seat] : t, plans: out }, rand);
+        again = true;
+      }
+    }
+    return out;
+  }
+
   // Chance that a shot of this combat value hits (value plus die must reach 5), and its average boxes of damage.
   const chance = (v) => v < 1 ? 0 : Math.min(1, (v + 2) / 6);
   function harm(v) { if (v < 1) return 0; let t = 0; for (let d = 1; d <= 6; d++) { const [b, r] = B.hits(v + d); t += b * 2.1 + r * 5.2; } return t / 6; }
   // For each of a player's legal moves: chance of getting a shot, of hitting, and of being hit,
-  // if the enemy is equally likely to fly any move that looks legal from outside.
-  function odds(g, seat, bursts, hint) {
-    const me = g.planes[seat], real = g.planes[1 - seat]; if (me.out || real.out) return {};
-    let theirs = options(g, seen(real, g.rules === 'simplified')).filter(x => !x.off);
-    if (hint) { const t = theirs.filter(x => x.tailLetter === hint); if (t.length) theirs = t; }
-    const tMe = B.canTail(g.rules, me, real), tFoe = B.canTail(g.rules, real, me), out = {};
-    const one = (x, y, b, tail) => {
-      let miss = 1, any = 0;
-      for (const gun of ['fwd', 'obs']) { const s = B.shot(x, y, gun, b[Math.min(3, B.dist(x, y))], tail); if (s) { any = 1; miss *= 1 - chance(s.value); } }
+  // if every enemy is equally likely to fly any move that looks legal from outside. tail and hint are as in choose.
+  // With several enemies it treats them as independent and ignores planes that might block a shot.
+  function odds(g, seat, bursts, tail = null, hint = null) {
+    const me = g.planes[seat], out = {}; if (me.out) return out;
+    const foes = foesOf(g, me).filter(e => B.dist(me, e) <= 11).map(e => {
+      let theirs = options(g, seen(e, B.open(g))).filter(x => !x.off);
+      if (tail === e.seat && hint) { const t = theirs.filter(x => x.tailLetter === hint); if (t.length) theirs = t; }
+      return { theirs, tMe: tail === e.seat, tFoe: B.canTail(g.rules, e, me) };
+    });
+    const one = (x, y, b, t) => {
+      if (B.dist(x, y) > 3) return [0, 0]; let miss = 1, any = 0;
+      for (const gun of ['fwd', 'obs']) { const s = B.shot(x, y, gun, b[Math.min(3, B.dist(x, y))], t); if (s) { any = 1; miss *= 1 - chance(s.value); } }
       return [any, 1 - miss];
     };
     for (const m of options(g, me)) {
-      let shot = 0, hit = 0, risk = 0;
-      if (!m.off) for (const t of theirs) { const [s, k] = one(m, t, bursts, tMe); shot += s; hit += k; risk += one(t, m, 'MMMM', tFoe)[1]; }
-      const n = theirs.length || 1; out[m.last] = { shot: shot / n, hit: hit / n, risk: risk / n };
+      const no = [1, 1, 1];
+      if (!m.off) for (const { theirs, tMe, tFoe } of foes) {
+        let shot = 0, hit = 0, risk = 0; const n = theirs.length || 1;
+        for (const t of theirs) { const [s, k] = one(m, t, bursts, tMe); shot += s; hit += k; risk += one(t, m, 'MMMM', tFoe)[1]; }
+        no[0] *= 1 - shot / n; no[1] *= 1 - hit / n; no[2] *= 1 - risk / n;
+      }
+      out[m.last] = { shot: 1 - no[0], hit: 1 - no[1], risk: 1 - no[2] };
     }
     return out;
   }
-  return { PILOTS, STYLES, choose, odds, chance, harm };
+  return { PILOTS, STYLES, targets, tails, plan, choose, odds, chance, harm };
 })();
 if (typeof module !== 'undefined') module.exports = AI;

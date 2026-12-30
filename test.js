@@ -1,6 +1,10 @@
 // Run with: node test.js
 const B = require('./engine.js'), A = require('./ai.js'), assert = require('assert');
-const at = (type, q, r, h, x = {}) => { const g = B.newGame({ you: type, foe: type }); return { ...g.planes[0], q, r, h, speed: 1, last: '2S1', ...x }; };
+const side = (t) => B.P[t].side, rival = (s) => s === 'allied' ? 'central' : 'allied';
+const crew = (types, s, level = 'veteran') => types.map((type, i) => ({ type, side: s, pilot: { name: s + i, kind: 'ai', level, style: ['balanced', 'aggressive', 'cautious'][i % 3] } }));
+// One plane at a given spot. Even seats are Allied and odd seats Central, so two test planes are always enemies.
+let made = 0;
+const at = (type, q, r, h, x = {}) => { const g = B.newGame({ planes: crew([type], 'allied') }), seat = made++; return { ...g.planes[0], seat, side: seat % 2 ? 'central' : 'allied', q, r, h, speed: 1, last: '2S1', ...x }; };
 const val = (...a) => B.shot(...a).value;
 // Three shots copied from the YouPlayIt turn log in JT's screenshot.
 assert.equal(val(at('HAL', 0, 0, 0), at('SE5', -3, 0, 1), 'obs', 'M'), -3);
@@ -19,20 +23,73 @@ assert(ok(at('SE5', 0, 0, 0, { speed: 2, last: '29S2' })).includes('29S2')); ass
 assert(ok(at('CAM', 0, 0, 0, { speed: 0, last: '1S0' })).every(c => B.move(c).speed === 1)); assert.deepEqual(ok(at('CAM', 0, 0, 0, { fuel: 0 })).sort(), ['2S1', '8L1', '8R1']);
 assert(ok(at('CAM', 0, 0, 0, { rudder: { dir: 'L', turns: 2 } })).every(c => B.move(c).tail === 'L')); assert.deepEqual(ok(at('CAM', 0, 0, 0, { spin: true })), ['0S2']);
 assert.equal(B.deckFor('advanced').length, 27); assert.equal(B.deckFor('nokills').length, 26);
-// Whole duels with every plane and rule set. resolve() throws on any illegal move.
-const T = Object.keys(B.P); let n = 0, seen = {};
-for (let i = 0; i < 400; i++) {
-  let g = B.newGame({ you: T[i % 19], foe: T[(i * 7 + i / 19 | 0) % 19], rules: ['simplified', 'standard', 'advanced', 'nokills'][i % 4] });
-  while (!g.over && g.turn < 200) { const r = B.resolve(g, [0, 1].map(s => A.choose(g, s, i % 3 ? 'veteran' : 'rookie', 'balanced', null))); g = r.game; r.record.log.forEach(l => seen[l.text] = (seen[l.text] || 0) + 1); }
-  for (const p of g.planes) for (const k of ['engine', 'wings', 'fuselage', 'tail', 'fuel']) assert(p[k] >= 0);
-  n += !!g.over;
+assert.throws(() => B.resolve(B.newGame({ planes: [...crew(['CAM'], 'allied'), ...crew(['DR1'], 'central')] }), [{ code: '4S3', bursts: 'MMMM', tail: 1 }, { code: '4S3', bursts: 'MMMM' }]), /cannot tail/);
+
+// Team rules on a hand-made board: seats 0 and 1 are Allied, 2 and 3 Central. Everyone flies 2S1, one hex ahead.
+const scene = (list, seed = 1, rules = 'standard') => {
+  const g = B.newGame({ rules, seed, planes: list.map(p => ({ type: p.type, side: p.side, pilot: { name: p.type }, at: { q: p.q, r: p.r, h: p.h } })) });
+  g.planes.forEach((p, i) => Object.assign(p, { speed: 1, last: '2S1' }, list[i].x)); return g;
+};
+const go = (g, tail = []) => B.resolve(g, g.planes.map((p, i) => p.out ? null : { code: p.spin ? '0S2' : '2S1', bursts: 'MMMM', tail: tail[i] === undefined ? null : tail[i] }));
+const A1 = (q, r, h, x, type = 'CAM') => ({ type, side: 'allied', q, r, h, x }), C1 = (q, r, h, x, type = 'DR1') => ({ type, side: 'central', q, r, h, x });
+const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
+{ // A friend exactly in the way blocks the shot; off the line it doesn't. An enemy in the way becomes the target instead.
+  const blocked = go(scene([A1(2, 5, 0), A1(3, 5, 0), C1(5, 5, 0)])); assert.deepEqual(shots(blocked).map(s => [s.seat, s.target]), [[1, 2]]);
+  assert.match(B.noShot(blocked.record, 0), /CAM was in the line of fire/);
+  assert.deepEqual(shots(go(scene([A1(2, 5, 0), A1(3, 6, 0), C1(5, 5, 0)]))).map(s => [s.seat, s.target]), [[0, 2]]);
+  assert.deepEqual(shots(go(scene([A1(2, 5, 0), C1(4, 5, 0), C1(5, 5, 0)]))).map(s => [s.seat, s.target]), [[0, 1]]);
+  // A plane sharing the target's hex doesn't block it.
+  assert.equal(shots(go(scene([A1(2, 5, 0), A1(4, 5, 0), C1(4, 5, 0)]))).filter(s => s.seat === 0).length, 1);
 }
-// A problem report rebuilds the exact duel, even after a mail program has wrapped and quoted it.
-const R = require('./report.js'); let g = B.newGame({ you: 'CAM', foe: 'DR1' }); const history = [];
-while (!g.over && g.turn < 200) { const r = B.resolve(g, [0, 1].map(s => A.choose(g, s, 'veteran', 'balanced', null))); g = r.game; history.push(r.record); }
-const S = { v: 1, opts: { you: 'CAM', foe: 'DR1' }, game: g, bursts: 'MMMM', sel: null, foeName: 'Test', style: 'balanced', foeOrder: null, history }, J = (x) => JSON.parse(JSON.stringify(x));
-R.pack(S).then(async (p) => {
-  assert.deepStrictEqual(await R.unpack(p), J(S)); assert.deepStrictEqual(await R.unpack('Hello\n> ' + p.replace(/(.{70})/g, '$1\n> ') + '\n'), J(S));
-  console.log(`Report check passed: ${history.length} turns in ${p.length} characters.`);
+{ // Two enemies in one hex: the gun picks the better shot, here the one without deflection. Two-seaters can fire both ways.
+  assert.equal(shots(go(scene([A1(2, 5, 0), C1(5, 4, 1), C1(4, 5, 0)]))).find(s => s.seat === 0).target, 2);
+  assert.deepEqual(shots(go(scene([A1(6, 5, 0, {}, 'F2B'), C1(8, 5, 0), C1(4, 5, 0)]))).filter(s => s.seat === 0).map(s => [s.gun, s.target]), [['fwd', 1], ['obs', 2]]);
+}
+{ // The repeat-fire bonus needs the same target.
+  const v = (x) => shots(go(scene([A1(2, 5, 0, { firedAt: x }), C1(4, 5, 0), C1(4, 0, 0)])))[0].value; assert.equal(v([1]) - v([2]), 1); assert.equal(v([2]), v([]));
+}
+{ // Everyone who hits on the last turn shares the kill, in full. Damage stops once the plane is down.
+  let shared = 0, burned = 0;
+  for (let k = 1; k < 400 && !(shared && burned); k++) {
+    const r = go(scene([A1(2, 5, 0), A1(7, 5, 3), C1(4, 5, 0, { wings: 1, fuselage: 1, tail: 1 })], k)), hit = shots(r).filter(s => s.target === 2 && s.blue + s.red), e = r.record.log.find(l => l.end);
+    if (e && hit.length === 2) { shared++; assert.deepEqual(e.by, [0, 1]); assert(r.game.planes[0].kills === 1 && r.game.planes[1].kills === 1 && r.game.planes[1].score > 25); assert(hit.every((s, i) => !s.late || !s.chits.length)); }
+    // A plane that burns up later is credited to whoever set it alight.
+    const f = go(scene([A1(2, 5, 3), A1(2, 8, 3), C1(12, 5, 0, { wings: 1, fuselage: 1, tail: 1, fire: true, litBy: [1] })], k)), b = f.record.log.find(l => l.end);
+    if (b) { burned++; assert(b.burned); assert.deepEqual(b.by, [1]); assert.equal(f.game.planes[1].kills, 1); assert.equal(f.game.over.side, 'allied'); }
+  }
+  assert(shared && burned);
+}
+{ // Tail chains are fine, circles aren't.
+  assert(!B.closesCircle([null, 2, null], 0, 1)); assert(B.closesCircle([null, 2, 0], 0, 1)); assert(B.closesCircle([1, null], 1, 0));
+  const g = scene([A1(2, 5, 0), C1(4, 5, 0), A1(6, 5, 0)]); assert.equal(shots(go(g, [1, 2, null])).find(s => s.seat === 0).parts.some(p => p[0] === 'Tailing'), true);
+  assert.throws(() => go(g, [2]), /cannot tail/);
+}
+{ // Same setup, seed and orders give the same fight. A player's view leaves out what they shouldn't know.
+  const g = scene([A1(2, 5, 0), C1(4, 5, 0, { engine: 2, jamF: true })], 7); assert.deepStrictEqual(go(g), go(g));
+  const v = B.viewFor(g, 0); assert(!('rng' in v) && !('engine' in v.planes[1]) && !('jamF' in v.planes[1]) && v.planes[0].engine === 6); assert.equal(B.viewFor({ ...g, rules: 'simplified' }, 0).planes[1].engine, 2);
+}
+
+// Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
+// Each one is also replayed from its records, and its report has to rebuild it exactly.
+const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));
+const T = Object.keys(B.P), al = T.filter(t => side(t) === 'allied'), ce = T.filter(t => side(t) === 'central'), pickN = (l, k, n) => Array.from({ length: n }, (_, i) => l[(k + i) % l.length]);
+const sizes = [[1, 1, 200], [2, 2, 24], [1, 3, 16], [4, 4, 8], [9, 9, 2]]; let n = 0, total = 0, last = null; const seen = {};
+for (const [a, c, count] of sizes) for (let i = 0; i < count; i++) {
+  const setup = { rules: ['simplified', 'standard', 'advanced', 'nokills'][i % 4], seed: i, fuel: 1 + (i % 7 === 6), planes: [...crew(pickN(al, i, a), 'allied', i % 3 ? 'veteran' : 'rookie'), ...crew(pickN(ce, i * 3, c), 'central', i % 5 ? 'veteran' : 'ace')] };
+  let g = B.newGame(setup); assert.equal(new Set(g.planes.map(p => p.q + ',' + p.r)).size, a + c); assert(g.planes.every(p => B.onBoard(g.board, p.q, p.r)));
+  const history = [];
+  while (!g.over && g.turn < 300) {
+    const r = B.resolve(g, A.plan(g, A.tails(g))); g = r.game; history.push(r.record); r.record.log.forEach(l => { const t = l.shot ? 'shot' : l.text.replace(/[.(].*/, '').trim(); seen[t] = (seen[t] || 0) + 1; });
+  }
+  for (const p of g.planes) { assert(p.score >= 0); for (const k of ['engine', 'wings', 'fuselage', 'tail', 'fuel']) assert(p[k] >= 0); }
+  for (const r of history) assert.deepStrictEqual(J(B.resolve({ ...g, over: null, turn: r.turn, rng: r.rng, planes: r.before }, r.orders).record), J(r));
+  if (g.over) { const s = B.summary(g); assert(s.finished && s.pilots.length === a + c && ['allied', 'central', null].includes(s.winner)); assert(!g.planes.some(p => p.side === 'allied' && !p.out) || !g.planes.some(p => p.side === 'central' && !p.out)); }
+  total++; n += !!g.over; last = { v: 2, seat: 0, setup, game: g, history, sel: null, bursts: 'MMMM', tail: null, tails: [], orders: [] };
+}
+assert.equal(n, total);
+assert.deepStrictEqual(J(St.upgrade(J(R.slim(last)))), J(last));
+R.pack(last).then(async (p) => {
+  assert.deepStrictEqual(await R.unpack(p), J(last)); assert.deepStrictEqual(await R.unpack('Hello\n> ' + p.replace(/(.{70})/g, '$1\n> ') + '\n'), J(last));
+  console.log(`Report check passed: ${last.game.planes.length} planes, ${last.history.length} turns in ${p.length} characters.`);
 }).catch((e) => { console.error(e); process.exit(1); });
-console.log('All checks passed.', n, 'of 400 duels finished.', seen);
+console.log('All checks passed.', n, 'of', total, 'fights finished.', seen);

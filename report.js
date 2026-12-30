@@ -6,8 +6,7 @@ const Report = (() => {
   const to64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
   const from64 = (t) => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   // Each turn starts where the last one ended, so only the first starting position is kept.
-  const slim = (s) => ({ v: s.v, opts: s.opts, game: s.game, bursts: s.bursts, sel: s.sel, foeName: s.foeName, style: s.style, foeOrder: s.foeOrder,
-    start: s.history.length ? s.history[0].before : null, history: s.history.map(({ before, ...r }) => r) });
+  const slim = ({ draft, ...s }) => ({ ...s, start: s.history.length ? s.history[0].before : null, history: s.history.map(({ before, ...r }) => r) });
   const full = ({ start, ...s }) => { let last = start; return { ...s, history: s.history.map(r => { const t = { ...r, before: last }; last = r.after; return t; }) }; };
   async function pack(state) {
     const raw = new TextEncoder().encode(JSON.stringify(slim(state)));
@@ -21,6 +20,6 @@ const Report = (() => {
     if (m[1] === '1') u8 = await bytes(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip')));
     return full(JSON.parse(new TextDecoder().decode(u8)));
   }
-  return { pack, unpack };
+  return { pack, unpack, slim, full };
 })();
 if (typeof module !== 'undefined') module.exports = Report;

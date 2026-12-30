@@ -1,4 +1,14 @@
-// Blue Max duel: rules engine. No drawing here, so it can be tested on its own.
+// Blue Max: rules engine. No drawing and no storage here, so it can run in a page, in tests or on a server.
+//
+// A game is plain JSON. newGame(setup) starts one from a setup (see below) and resolve(game, orders) returns
+// the next state without changing the old one. Dice come from a seed kept in the game, so the same setup,
+// seed and orders always give the same fight.
+//
+// setup: { rules, fuel, board, seed, planes: [{ type, side, pilot, at }] }
+//   pilot: { id, name, kind: 'human' or 'ai', level, style }. The engine never reads it; it is there for records.
+//   at: { q, r, h } is optional. Without it, each side lines up near its own edge.
+// orders: one per plane, by seat: { code, bursts: 'MMML' by range 0-3, tail: seat of the plane being tailed, or null }.
+//   A plane that is out of the fight has the order null.
 // Headings run clockwise: 0 east, 1 south-east, 2 south-west, 3 west, 4 north-west, 5 north-east.
 const BM = (() => {
   const P = typeof PLANES !== 'undefined' ? PLANES : require('./planes.js');
@@ -94,28 +104,40 @@ const BM = (() => {
     OBSKILL3: ['Observer killed', 'fuselage', 3], OBSKILL4: ['Observer killed', 'fuselage', 4], NONE: ['No effect'],
   };
 
-  function newPlane(type, seat, pos, fuelX) {
-    const d = P[type];
+  function newPlane(o, seat, pos, fuelX) {
+    const d = P[o.type];
     return {
-      type, seat, side: d.side, q: pos.q, r: pos.r, h: pos.h,
+      type: o.type, seat, side: o.side, pilot: { id: null, name: d.name, kind: 'ai', ...o.pilot }, q: pos.q, r: pos.r, h: pos.h,
       engine: d.engine, wings: d.wings, fuselage: d.fuselage, tail: d.tail,
       fuel: d.fuel * fuelX, maxFuel: d.fuel * fuelX, fwd: d.fwd, obs: d.obs, jamF: false, jamO: false,
-      last: null, prev: null, speed: null, firedLast: false, score: 0,
-      smoke: false, fire: false, noRestricted: false, noFast: false, graze: null, wounded: false,
+      last: null, prev: null, speed: null, firedAt: [], score: 0, kills: 0, taken: 0,
+      smoke: false, fire: false, litBy: [], noRestricted: false, noFast: false, graze: null, wounded: false,
       rudder: null, obsOut: 0, spin: false, recovered: false, out: null,
     };
   }
-  function newGame(o, rand = Math.random) {
-    const board = { w: 17, h: 11 };
-    const row = 3 + Math.floor(rand() * 5), row2 = 3 + Math.floor(rand() * 5);
-    const at = (col, r, h) => ({ q: col - Math.floor(r / 2), r, h });
-    const place = (side, r) => side === 'allied' ? at(2, r, 0) : at(board.w - 3, r, 3);
-    let a = P[o.you].side, b = P[o.foe].side;
-    if (a === b) b = a === 'allied' ? 'central' : 'allied';
-    const you = newPlane(o.you, 0, place(a, row), o.fuel || 1);
-    const foe = newPlane(o.foe, 1, place(b, row2), o.fuel || 1);
-    you.side = a; foe.side = b;
-    return { board, rules: o.rules || 'advanced', turn: 1, planes: [you, foe], over: null };
+  const BOARDS = { small: { w: 17, h: 11 }, medium: { w: 23, h: 15 }, large: { w: 29, h: 19 } };
+  const boardFor = (n) => n <= 2 ? 'small' : n <= 8 ? 'medium' : 'large';
+  // Small seeded random generator (mulberry32). next() moves the state on; state() is what gets saved.
+  function dice(seed) {
+    let a = seed >>> 0;
+    return { state: () => a, next: () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } };
+  }
+  function newGame(setup) {
+    const board = { ...(BOARDS[setup.board] || BOARDS[boardFor(setup.planes.length)]) };
+    const d = dice(setup.seed === undefined ? Math.floor(Math.random() * 4294967296) : setup.seed);
+    const at = (col, r, h) => ({ q: col - Math.floor(r / 2), r, h }), mid = (board.h - 1) / 2, base = {}, spots = {};
+    for (const side of ['allied', 'central']) {
+      const list = setup.planes.filter(p => p.side === side), n = list.length, gap = n * 2 - 1 <= board.h - 2 ? 2 : 1;
+      const free = Math.max(0, (board.h - 4 - (n - 1) * gap) / 2), shift = Math.round((d.next() * 2 - 1) * Math.min(free, 2));
+      // The leader flies in the middle and slightly ahead, with the others stepped back to either side.
+      base[side] = list.map((p, k) => {
+        const off = Math.ceil(k / 2) * (k % 2 ? -1 : 1), r = Math.max(0, Math.min(board.h - 1, Math.round(mid) + shift + off * gap)), back = Math.min(2, Math.abs(off)) - (n > 1 ? 1 : 0);
+        return side === 'allied' ? at(2 - back, r, 0) : at(board.w - 3 + back, r, 3);
+      });
+      spots[side] = 0;
+    }
+    const planes = setup.planes.map((p, i) => newPlane(p, i, p.at || base[p.side][spots[p.side]++], setup.fuel || 1));
+    return { v: 2, board, rules: setup.rules || 'advanced', turn: 1, rng: d.state(), planes, over: null };
   }
 
   const gliding = (p) => p.engine <= 0 || p.fuel <= 0;
@@ -163,10 +185,23 @@ const BM = (() => {
   }
 
   function canTail(rules, a, b) {
-    if (rules === 'simplified' || a.out || b.out || a.spin || b.spin || a.smoke || a.fire) return false;
+    if (rules === 'simplified' || a.side === b.side || a.out || b.out || a.spin || b.spin || a.smoke || a.fire) return false;
     const d = dist(a, b);
     if (d === 0) return a.h === b.h && (b.speed || 0) > (a.speed || 0);
     return d <= 3 && ahead(a, b) > 1e-6 && ahead(b, a) < -1e-6;
+  }
+
+  // Would a tailing b close a circle? tails[i] is the seat that plane i is tailing, or null.
+  function closesCircle(tails, a, b) {
+    for (let k = b, n = 0; k !== null && k !== undefined && n <= tails.length; k = tails[k], n++) if (k === a) return true;
+    return false;
+  }
+
+  // The first plane sitting exactly on the line between a and b, whichever side it is on. It blocks the shot.
+  function blocker(planes, a, b) {
+    const d = dist(a, b), dq = b.q - a.q, dr = b.r - a.r;
+    return planes.find(p => p.seat !== a.seat && p.seat !== b.seat && !p.out && dist(a, p) > 0 && dist(p, b) > 0
+      && dist(a, p) + dist(p, b) === d && (p.q - a.q) * dr === (p.r - a.r) * dq) || null;
   }
 
   // Can this gun bear? Planes are at their new positions and `speed` is this turn's speed.
@@ -190,19 +225,41 @@ const BM = (() => {
     if (a.speed >= 3) add('Flying fast', CV.fast);
     if (guns === 1) add('Single gun', CV.single);
     if (g.deflection) add('Deflection', CV.deflection);
-    if (a.firedLast) add('Fired last turn', CV.again);
+    if (a.firedAt.includes(b.seat)) add('Fired at it last turn', CV.again);
     if (tailing) add('Tailing', CV.tailing);
     return { gun, d, burst, parts, value: parts.reduce((s, x) => s + x[1], 0), deflection: g.deflection };
   }
 
-  // Plain words for why a plane had no shot this turn. b and a are at their new positions; was is a before the move.
-  function noShot(a, b, was) {
-    const two = P[a.type].obs > 0, d = dist(a, b);
-    if (b.out && ['wrong', 'home', 'fled'].includes(b.out)) return 'the target left the map';
-    if (a.out && ['wrong', 'home', 'fled'].includes(a.out)) return 'you left the map';
+  // The best target for one gun: the clear shot with the highest combat value. Guns fire by themselves.
+  function aim(planes, a, gun, bursts, tail) {
+    let best = null;
+    for (const b of planes) {
+      if (b.side === a.side || b.out) continue;
+      const s = shot(a, b, gun, bursts[Math.min(3, dist(a, b))], tail === b.seat);
+      if (s && (!best || s.value > best.value) && !blocker(planes, a, b)) { s.target = b.seat; best = s; }
+    }
+    return best;
+  }
+
+  // Plain words for why a plane had no shot in a turn. name turns a plane into words.
+  function noShot(rec, seat, name = (p) => p.pilot.name) {
+    const left = (p) => ['wrong', 'home', 'fled'].includes(p.out), was = rec.before[seat];
+    // Planes shot down this turn were still there to shoot at, and still in the way.
+    const planes = rec.after.map(p => rec.before[p.seat].out || left(p) ? p : { ...p, out: null }), a = planes[seat];
+    if (left(a)) return 'you left the map';
     if (was.fire) return 'your plane was on fire';
     if (was.spin) return 'your plane was spinning';
-    if (d > 3) return `the target was ${d} hexes away and guns reach 3`;
+    const foes = planes.filter(p => p.side !== a.side && !rec.before[p.seat].out), near = foes.filter(p => !p.out).sort((x, y) => dist(a, x) - dist(a, y));
+    if (!near.length) return foes.length > 1 ? 'every enemy had left the map' : 'the target left the map';
+    for (const b of near) for (const gun of ['fwd', 'obs']) if (was[gun] > 0 && bears(a, b, gun)) {
+      const x = blocker(planes, a, b); if (x) return `${name(x)} was in the line of fire`;
+    }
+    const line = near.find(b => bears(a, b, 'fwd'));
+    return whyNot(a, line || near[0], was);
+  }
+  function whyNot(a, b, was) {
+    const two = P[a.type].obs > 0, d = dist(a, b);
+    if (d > 3) return `the nearest enemy was ${d} hexes away and guns reach 3`;
     if (d === 0) return a.h !== b.h ? 'both planes were in one hex but facing different ways' : 'both planes were in one hex, and only the slower one can fire there';
     if (onRay(a, b) && was.jamF) return 'the guns were jammed';
     if (onRay(a, b) && was.fwd < 1) return 'the guns were destroyed';
@@ -211,16 +268,23 @@ const BM = (() => {
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
-  // Resolve one whole turn. orders: [{ code, bursts: 'MMML' by range 0-3 }, ...]
-  function resolve(game, orders, rand = Math.random) {
-    const g = clone(game), die = () => 1 + Math.floor(rand() * 6), log = [];
+  // Resolve one whole turn. Returns { game, record }; the old game is left as it was.
+  function resolve(game, orders, rand) {
+    const g = clone(game), d6 = dice(g.rng), next = rand || d6.next, die = () => 1 + Math.floor(next() * 6), log = [];
     const say = (seat, text, extra) => log.push({ seat, text, ...extra });
-    const before = clone(g.planes);
-    const tails = [canTail(g.rules, before[0], before[1]), canTail(g.rules, before[1], before[0])];
+    const before = clone(g.planes), flying = (p) => !before[p.seat].out;
+    orders = orders.map((o, i) => before[i].out ? null : { code: o.code, bursts: o.bursts, tail: o.tail === undefined ? null : o.tail });
+    const tails = orders.map(o => o ? o.tail : null);
+    tails.forEach((t, i) => {
+      if (t === null) return;
+      if (!canTail(g.rules, before[i], before[t])) throw new Error(`Plane ${i} cannot tail plane ${t}`);
+      if (closesCircle(tails.map((x, k) => k === i ? null : x), i, t)) throw new Error('Tailing in a circle is not allowed');
+    });
     const deck = deckFor(g.rules), paths = [];
 
     // 1. Everyone moves together.
     g.planes.forEach((p, i) => {
+      if (p.out) { paths.push([]); return; }
       const code = orders[i].code;
       if (!legal(p).ok.includes(code)) throw new Error(`${p.type}: ${code} is not legal`);
       const m = move(code), glide = gliding(p), f = fly(p.q, p.r, p.h, code);
@@ -239,26 +303,25 @@ const BM = (() => {
     });
 
     // 2. Every gun that bears fires. Results land together.
-    const shots = [];
-    g.planes.forEach((a, i) => {
-      const b = g.planes[1 - i];
-      if (a.out || b.out) return;
-      let fired = false;
-      for (const gun of ['fwd', 'obs']) {
-        const d = dist(a, b), s = shot(a, b, gun, orders[i].bursts[Math.min(d, 3)], tails[i]);
+    const shots = [], hitBy = g.planes.map(() => []); // hitBy: who hit each plane this turn
+    for (const a of g.planes) {
+      const fired = [];
+      if (!a.out) for (const gun of ['fwd', 'obs']) {
+        const s = aim(g.planes, a, gun, orders[a.seat].bursts, tails[a.seat]);
         if (!s) continue;
-        fired = true; s.seat = i;
+        s.seat = a.seat; if (!fired.includes(s.target)) fired.push(s.target);
         s.die = s.value > 0 ? die() : 0;
         [s.blue, s.red] = s.value > 0 ? hits(s.value + s.die) : [0, 0];
         s.jamDie = s.burst === 'L' ? die() : 0; s.jam = s.jamDie >= 5;
+        if (s.blue + s.red && !hitBy[s.target].includes(a.seat)) hitBy[s.target].push(a.seat);
         shots.push(s);
       }
-      a.firedNow = fired;
-    });
+      a.firing = fired; // becomes firedAt once every gun has fired
+    }
     const jammedBefore = g.planes.map(p => [p.jamF, p.jamO]);
     const obsOutBefore = g.planes.map(p => p.obsOut);
 
-    function box(p, section, n) { p[section] = Math.max(0, p[section] - n); }
+    function box(p, section, n) { p.taken += Math.min(p[section], n); p[section] = Math.max(0, p[section] - n); }
     function kill(p, how) { if (!p.out) p.out = how; }
     function apply(p, face, from) {
       const m = /^([WFET])(\d)$/.exec(face);
@@ -289,28 +352,33 @@ const BM = (() => {
     function draw(p, blue, red, from) {
       const bag = deck.slice(), got = [];
       for (let k = 0; k < blue + red && !p.out; k++) {
-        const chit = bag.splice(Math.floor(rand() * bag.length), 1)[0].split('-');
+        const chit = bag.splice(Math.floor(next() * bag.length), 1)[0].split('-');
         got.push({ color: k < blue ? 'blue' : 'red', text: apply(p, chit[k < blue ? 0 : 1], from) });
         if (broken(p)) kill(p, 'shot');
       }
       return got;
     }
-    const wasFire = before.map(p => p.fire), wasSmoke = before.map(p => p.smoke);
+    const wasFire = before.map(p => p.fire), wasSmoke = before.map(p => p.smoke), burned = [];
     for (const s of shots) {
-      const a = g.planes[s.seat], b = g.planes[1 - s.seat];
+      const a = g.planes[s.seat], b = g.planes[s.target];
       a.score += Math.max(0, s.value);
       const from = onRay(b, a) ? 'front' : onRay(b, a, true) ? 'rear' : null;
+      s.late = !!b.out && s.blue + s.red > 0; // another gun had already finished it; the hit still earns a share of the kill
       s.chits = draw(b, s.blue, s.red, from);
       if (s.jam) { if (s.gun === 'obs') a.jamO = true; else a.jamF = true; }
       say(s.seat, 'shot', { shot: s });
       if (s.jamDie) say(s.seat, `${s.gun === 'obs' ? 'Observer gun' : 'Guns'} ${s.jam ? 'jammed' : 'did not jam'} after the long burst (rolled ${s.jamDie}, 5 or 6 jams)`, { secret: true });
     }
 
+    // Remember who set a plane smoking or burning, because they share the kill if the fire finishes it.
+    g.planes.forEach((p, i) => { if ((p.fire && !wasFire[i]) || (p.smoke && !wasSmoke[i])) p.litBy = hitBy[i].slice(); });
+    const fighting = (side) => g.planes.some(p => p.side !== side && !p.out);
+
     // 3. End of turn: fire and smoke, jams, stalls and spins.
     g.planes.forEach((p, i) => {
       if (p.out) return;
-      if (wasFire[i] && !g.planes[1 - i].out) { // a pilot who has just won the duel doesn't burn
-        const got = draw(p, 1, 0, null);
+      if (wasFire[i] && fighting(p.side)) { // once the last enemy is gone, the fight is over and nobody burns
+        const got = draw(p, 1, 0, null); if (p.out) burned.push(i);
         say(i, 'burn', { chits: got });
         if (!p.out) {
           const need = move(p.last).sideslip ? 4 : 5, d = die();
@@ -320,7 +388,7 @@ const BM = (() => {
       } else if (wasSmoke[i] && p.smoke) {
         const d = die();
         if (d === 6) p.smoke = false;
-        if (d === 1) { p.smoke = false; p.fire = true; }
+        if (d === 1) { p.smoke = false; p.fire = true; if (hitBy[i].length) p.litBy = hitBy[i].slice(); }
         say(i, `${d === 6 ? 'The smoke clears' : d === 1 ? 'The smoke turns to fire' : 'Still smoking'} (rolled ${d}, 6 clears it and 1 starts a fire)`);
       }
       if (p.out) return;
@@ -336,33 +404,57 @@ const BM = (() => {
         const d = die();
         if (d < 3) say(i, `Still spinning (rolled ${d}, needed 3 or more)`);
         else {
-          p.spin = false; p.recovered = true; p.h = Math.floor(rand() * 6); p.speed = null; p.last = null;
+          p.spin = false; p.recovered = true; p.h = Math.floor(next() * 6); p.speed = null; p.last = null;
           say(i, `Out of the spin, facing a random way (rolled ${d}, needed 3 or more)`);
         }
       } else if (m.stall) { const d = die(); if (d >= 5) p.spin = true; say(i, `${d >= 5 ? 'Stalled and fell into a spin' : 'Stalled but avoided a spin'} (rolled ${d}, 5 or 6 spins)`); }
       p.score++;
     });
-    g.planes.forEach(p => { p.firedLast = !!p.firedNow; delete p.firedNow; });
+    g.planes.forEach(p => { p.firedAt = p.firing || []; delete p.firing; });
 
-    // 4. Kills, exits and the end of the duel.
+    // 4. Kills, exits and the end of the fight.
     const down = (p) => ['shot', 'exploded', 'pilot'].includes(p.out);
     g.planes.forEach((p, i) => {
-      if (down(p)) { g.planes[1 - i].score += 25; say(i, p.out === 'exploded' ? 'Explodes!' : p.out === 'pilot' ? 'Pilot killed. The plane goes down' : 'Shot down!', { end: true }); }
-      if (p.out === 'wrong') { p.score = Math.floor(p.score / 2); say(i, 'Leaves over the wrong edge. Score halved', { end: true }); }
-      if (p.out === 'home') say(i, 'Retires honorably', { end: true });
-      if (p.out === 'fled') say(i, 'Leaves the fight', { end: true });
+      if (!p.out || !flying(p)) return;
+      if (down(p)) {
+        const by = [...new Set([...hitBy[i], ...(burned.includes(i) ? p.litBy : [])])];
+        for (const k of by) { g.planes[k].score += 25; g.planes[k].kills++; }
+        say(i, 'down', { end: true, by, burned: burned.includes(i) });
+      } else {
+        if (p.out === 'wrong') p.score = Math.floor(p.score / 2);
+        say(i, 'left', { end: true });
+      }
     });
-    if (g.planes.some(p => p.out)) {
-      const [a, b] = g.planes;
-      let win;
-      if (down(a) !== down(b)) win = down(a) ? 1 : 0;
-      else win = a.score === b.score ? -1 : a.score > b.score ? 0 : 1;
-      g.over = { win };
-    }
-    g.turn++;
-    return { game: g, record: { turn: game.turn, before, after: clone(g.planes), orders: clone(orders), paths, tails, log } };
+    const up = (side) => g.planes.some(p => p.side === side && !p.out);
+    if (!up('allied') || !up('central')) g.over = result(g, down);
+    g.turn++; g.rng = d6.state();
+    return { game: g, record: { turn: game.turn, rng: game.rng, before, after: clone(g.planes), orders: clone(orders), paths, tails, log } };
+  }
+  // side: which side won the fight, or null for a draw. best: seat of the top pilot, by points, then kills, then least damage.
+  function result(g, down) {
+    const rank = g.planes.slice().sort((a, b) => b.score - a.score || b.kills - a.kills || a.taken - b.taken), on = (side) => g.planes.filter(p => p.side === side);
+    const A = on('allied'), C = on('central'), sum = (l) => l.reduce((t, p) => t + p.score, 0), upA = A.some(p => !p.out), upC = C.some(p => !p.out);
+    let side = null;
+    if (g.planes.length === 2) { if (down(A[0]) !== down(C[0])) side = down(A[0]) ? 'central' : 'allied'; } // a duel that ends with a plane leaving goes to points
+    else if (upA !== upC) side = upA ? 'allied' : 'central'; // the side still flying holds the sky
+    if (side === null && sum(A) !== sum(C)) side = sum(A) > sum(C) ? 'allied' : 'central';
+    return { side, best: rank[0].seat };
+  }
+  // What a results table, campaign or player account needs to keep from a fight.
+  function summary(g) {
+    return { v: 1, finished: !!g.over, winner: g.over ? g.over.side : null, best: g.over ? g.over.best : null, turns: g.turn - 1, rules: g.rules, board: g.board,
+      pilots: g.planes.map(p => ({ seat: p.seat, pilot: p.pilot, type: p.type, side: p.side, score: p.score, kills: p.kills, damage: p.taken, wounded: p.wounded, fate: p.out || 'flying' })) };
+  }
+  // What the player in one seat may know: other planes' damage, fuel, jams and injuries are left out
+  // unless the rules show them or the fight is over. A server can send this without giving anything away.
+  const SHOWN = ['type', 'seat', 'side', 'pilot', 'q', 'r', 'h', 'last', 'prev', 'speed', 'firedAt', 'score', 'kills', 'smoke', 'fire', 'spin', 'recovered', 'out'];
+  const open = (g) => g.rules === 'simplified' || !!g.over;
+  function viewFor(g, seat) {
+    const o = clone(g); delete o.rng; if (open(g)) return o;
+    o.planes = o.planes.map(p => p.seat === seat ? p : { ...Object.fromEntries(SHOWN.map(k => [k, p[k]])), observerDead: P[p.type].obs > 0 && !p.obs, hidden: true });
+    return o;
   }
 
-  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, noShot, gliding, chart, newGame, resolve, clone, deckFor };
+  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, closesCircle, blocker, aim, noShot, gliding, chart, newGame, resolve, summary, viewFor, open, BOARDS, boardFor, dice, clone, deckFor };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

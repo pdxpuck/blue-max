@@ -29,7 +29,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 (leaves out the Lewis gun and campaign rules, some rules modified)
 
 ## Status
-- First one-on-one duel is playable: (private link)
+- Duels and team fights are playable: (private link)
 - All 19 planes, three AI skill levels, four rule sets.
 - Combat tables and interface notes are in the project's files
   (combat-tables.md, interface-notes.md). The source code is on GitHub.
@@ -62,25 +62,61 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   engine.js already runs outside the browser (test.js uses it), so it can be reused there.
 - Suggested order: bug report button without accounts, then accounts together with multiplayer.
 
-## Project plan (JT asked for this on 2026-12-30; the order is Claude's suggestion)
+## Team fights (added 2026-12-30)
+Rules come from JT's rules PDF of the YouPlayIt site. What the game does:
+- 1 to 9 planes a side. Planes can share a hex and never collide.
+- Each gun fires by itself at the target it can hit hardest. A plane exactly in the way, friend or enemy, blocks the shot.
+- The repeat-fire bonus needs the same target as last turn. A two-seater's two guns may pick different targets.
+- One tail per plane. Chains are fine, circles aren't. If the player can tail several planes, they choose one
+  before seeing any direction.
+- Everyone who hit a plane on its last turn gets the full 25 points and a kill. If it burns up, that includes
+  whoever set it alight. Damage stops once a plane is down.
+- The fight ends when one side has nobody left. The top pilot is ranked by points, then kills, then least damage taken.
+- Other planes' damage is hidden, wingmen included, except under Simplified rules or after the fight.
+- When the player is out, they can watch the rest or skip to the end.
+Our own choices, because the rules don't say:
+- Map sizes (17 by 11, 23 by 15, 29 by 19) and the starting formation.
+- Smoke that turns to fire on a turn with no hits is credited to whoever caused the smoke.
+- If both sides are wiped out at once, the side with more points wins. Duels keep their earlier rule.
+AI teamwork: pilots share out targets, help a friend who is being tailed, and know each other's plans so they
+keep out of the line of fire. Against pilots who ignore each other, it won 183 of 330 four-a-side test fights.
+Not in yet: choosing your own starting hex (planned with scenarios).
+
+## Ready for accounts, records and campaigns (JT, 2026-12-30: "Don't design us into a hole")
+- A fight is plain data: setup, dice seed and orders. The same three always give the same fight, so a server can
+  check a result by flying it again.
+- `newGame(setup)` takes a list of planes with side, pilot and optional starting hex. A scenario is the same list.
+- Every plane carries a pilot record with an id, so results can be tied to an account or a campaign pilot.
+- `summary(game)` gives what a record or campaign needs: points, kills, damage and fate per pilot.
+- `viewFor(game, seat)` leaves out what a player may not know, ready for games between people. The dice seed is
+  left out too. In solo play the browser holds everything.
+- All saving goes through `store.js`. Swap that file's load and save for a server later. Old saves are upgraded there.
+- The engine and AI don't use the page, so they can run on a server.
+
+## Project plan (JT asked for this on 2026-12-30; the order was updated by JT the same day)
 Done
 - [x] One-on-one duel against an AI pilot, with playtest fixes: map zoom, firing reports, jam warnings,
       aligned maneuver chart, hidden enemy damage, story-style endings.
 
-Next
+- [x] Team fights with AI wingmen, and the remaining flat rules that go with them.
+
+Next, in JT's order (2026-12-30): rules, scenarios, campaigns, aces
+- [ ] Finish the flat rules: JT plays team fights and reports what's missing or wrong.
+- [ ] Scenarios, including choosing your starting hex.
+- [ ] Campaigns.
+- [ ] Real WWI aces with fixed skills and tendencies, plus their paint schemes.
+
+Also
 - [x] "Report a problem" button: tester's name, what went wrong, and the full duel. Read one with
       node tools/read-report.js report.txt
 - [x] Save the code in a private GitHub repository named blue-max (game, tests, notes; no reference files).
       Done 2026-12-30: https://github.com/pdxpuck/blue-max
 - [ ] Offered, JT hasn't answered: story-style wording for each turn's hits, with the numbers in small print.
 
-Then
+Any time
 - [ ] Open the game to testers with GitHub Pages. Look into rights to the name and game data first.
-- [ ] Real WWI aces with fixed skills and tendencies, plus their paint schemes.
-- [ ] AI wingmen and team fights.
 
 Later
 - [ ] User accounts, built together with games between several people.
-- [ ] Fixed scenarios and campaign play.
 - [ ] Tilted 3D map, optional altitude, optional 36-chit damage deck.
 - [ ] Stretch goal: 3D printed miniatures version for board game nights.

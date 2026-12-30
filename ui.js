@@ -1,4 +1,4 @@
-// Blue Max duel: map, chart, cards, log and controls.
+// Blue Max: map, chart, cards, log and controls. The player sits in S.seat; every other plane is flown by the AI.
 {
 const $ = (id) => document.getElementById(id);
 const U = 60, V = U * Math.sqrt(3) / 2, PAD = 62;
@@ -11,11 +11,20 @@ const LOOK = { // upper wing, fuselage, tail
   DV7: ['#56708c', '#e9e4d4', '#e9e4d4'], HAL: ['#8a7f9c', '#6f7d62', '#d6cfb8'], PF3: ['#b9bfc2', '#a9b0b4', '#e6e6e0'],
   P12: ['#5f7f6c', '#a05a3c', '#e9e2cf'], SS1: ['#b8b196', '#a49d82', '#ded8c2'], SS3: ['#6c6f92', '#b8a26a', '#f0ead8'], SS4: ['#47536b', '#d8d4c8', '#c8321f'],
 };
-const NAMES = { allied: ['Lt. Ashworth', 'Capt. Merrick', 'Sgt. Duvallier', 'Lt. Pembry'], central: ['Ltn. Brandauer', 'Oblt. Kessling', 'Vfw. Rohrmann', 'Ltn. Steinhoff'] };
+const NAMES = {
+  allied: ['Lt. Ashworth', 'Capt. Merrick', 'Sgt. Duvallier', 'Lt. Pembry', 'Lt. Hargrove', 'Capt. Lindqvist', 'Adj. Marchand', 'Lt. Tolliver', 'Sgt. Beaumont', 'Lt. Wexcombe'],
+  central: ['Ltn. Brandauer', 'Oblt. Kessling', 'Vfw. Rohrmann', 'Ltn. Steinhoff', 'Uffz. Dornfeld', 'Ltn. Weidlich', 'Oblt. Hallgarten', 'Vfw. Trautwein', 'Ltn. Ebersold', 'Ltn. Falkenrath'] };
+const LEVELS = { rookie: 'Rookie', veteran: 'Veteran', ace: 'Ace' };
 const RULES = { simplified: 'Simplified: no tailing, open damage', standard: 'Standard: adds tailing, hidden damage', advanced: 'Advanced: adds special damage', nokills: 'Advanced, no instant kills' };
 let full = { w: 1, h: 1 }, cam = null, mode = 'fit', camRaf = 0;
 let S = null, ghost = null, busy = false, view = null, raf = 0;
-const KEY = 'blue-max-duel';
+const me = () => S.game.planes[S.seat], foes = () => S.game.planes.filter(p => p.side !== me().side), many = () => S.game.planes.length > 2;
+const rel = (p) => p.seat === S.seat ? 'me' : p.side === me().side ? 'mate' : 'foe';
+const who = (p) => p.seat === S.seat ? 'You' : p.pilot.name, whose = (p) => p.seat === S.seat ? 'Your' : p.pilot.name + "'s";
+const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const isOpen = () => BM.open(S.game);
+// Whether the player may read this plane's damage: their own always, others only when the rules show it.
+const known = (p) => p.seat === S.seat || isOpen();
 
 // ---------- Drawing ----------
 const pos = (q, r) => { const [x, y] = BM.xy(q, r); return [PAD + (x + .5) * U, PAD + y * U + V * .67]; };
@@ -81,7 +90,7 @@ function layMap() {
   $('map').innerHTML = `<g>${l.o}</g><g id="over"></g><g id="air"></g><g id="fx"></g>`;
 }
 
-const COLOR = ['#1f5fa8', '#a32716'];
+const COLOR = { me: '#1f5fa8', mate: '#2f7f86', foe: '#a32716' }, GLOW = { me: '#dcecfb', mate: '#d8f0ee', foe: '#fbe3dc' };
 function arcs(p, c) {
   let o = '';
   for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) {
@@ -109,13 +118,21 @@ function around(pts) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.max(x1 - x0 + 110, 330), h: Math.max(y1 - y0 + 130, 270) };
 }
-function aim(extra) {
+// Planes worth keeping in view: everyone in a duel, otherwise the player's own corner of the fight.
+function focus(ps) {
+  const on = ps.filter(p => !p.out), i = ps[S.seat]; if (!many() || i.out) return on.length ? on : ps;
+  const by = on.filter(p => p !== i).sort((a, b) => BM.dist(i, a) - BM.dist(i, b)), foe = by.find(p => p.side !== i.side), far = foe ? BM.dist(i, foe) : 0;
+  // Nearby planes, and while the enemy is still far off, the first few of them as well.
+  return [i, ...by.filter(p => BM.dist(i, p) <= 7 || (p.side !== i.side && far > 5 && BM.dist(i, p) <= far + 3))];
+}
+function aim(rec) {
   if (mode === 'all') return glide({ x: full.w / 2, y: full.h / 2, w: full.w, h: full.h });
   if (mode !== 'fit') return;
-  const ps = view === null ? S.game.planes : S.history[view].after, on = ps.filter(p => !['wrong', 'home', 'fled'].includes(p.out)), pts = (on.length ? on : ps).map(p => pos(p.q, p.r));
-  if (extra) pts.push(...extra);
-  else if (view === null && !S.game.over && !busy) for (const c of BM.legal(me()).ok) { const f = BM.fly(me().q, me().r, me().h, c); if (BM.onBoard(S.game.board, f.q, f.r)) pts.push(pos(f.q, f.r)); }
-  glide(around(pts));
+  const here = ([q, r]) => BM.onBoard(S.game.board, q, r);
+  if (rec) { const pts = focus(rec.before).flatMap(p => rec.paths[p.seat]).filter(here); return glide(around(pts.length ? pts.map(([q, r]) => pos(q, r)) : [[full.w / 2, full.h / 2]])); }
+  const ps = view === null ? S.game.planes : S.history[view].after, pts = focus(ps).filter(p => !['wrong', 'home', 'fled'].includes(p.out) || !many()).map(p => pos(p.q, p.r));
+  if (view === null && !S.game.over && !busy && !me().out) for (const c of BM.legal(me()).ok) { const f = BM.fly(me().q, me().r, me().h, c); if (here([f.q, f.r])) pts.push(pos(f.q, f.r)); }
+  glide(around(pts.length ? pts : [[full.w / 2, full.h / 2]]));
 }
 function setMode0() { mode = 'fit'; $('zfit').setAttribute('aria-pressed', true); }
 function setMode(m) { mode = m; $('zfit').setAttribute('aria-pressed', m === 'fit'); $('zall').setAttribute('aria-pressed', m === 'all'); if (m !== 'hand') aim(); }
@@ -124,43 +141,55 @@ function outline(type, c) {
   const s = BM.P[type].obs ? 28 : 25, tri = type === 'DR1' || type === 'TRI';
   return `<path d="M${tri ? -7 : -3} ${-s + 3}h5v-3h10v${2 * s}h-10v-3h-5zM-25 -9h8v18h-8zM-27 -2l31 -3h13v10h-13l-31 -3z" fill="${c}" stroke="${c}" stroke-width="5" stroke-linejoin="round"/>`;
 }
-function plane(p, i, x, y, a, k = 1.05) {
+function plane(p, x, y, a, k = 1.05) {
   const smoke = p.fire ? '<path d="M-20 0C-34 -9 -44 6 -62 -3C-46 11 -34 12 -20 0" fill="#f08a2c"/><circle cx="-56" cy="3" r="9" fill="#3b3833" opacity=".6"/>' : p.smoke ? '<g fill="#4a4844" opacity=".55"><circle cx="-30" r="6"/><circle cx="-43" cy="4" r="9"/><circle cx="-60" cy="-2" r="11"/></g>' : '';
-  return `<g transform="translate(${x + 5} ${y + 8}) rotate(${a}) scale(${k})">${shade(p.type)}</g><g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">${smoke}${outline(p.type, i ? '#fbe3dc' : '#dcecfb')}${sprite(p.type, p.side)}</g>`;
+  return `<g transform="translate(${x + 5} ${y + 8}) rotate(${a}) scale(${k})">${shade(p.type)}</g><g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">${smoke}${outline(p.type, GLOW[rel(p)])}${sprite(p.type, p.side)}</g>`;
 }
-const tag = (i, x, y, below) => `<text x="${x}" y="${y + (below ? 50 : -37)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="15" fill="${COLOR[i]}" stroke="#fffdf0" stroke-width="4" paint-order="stroke">${i ? 'Enemy' : 'You'}</text>`;
+const label = (p) => p.seat === S.seat ? 'You' : many() ? p.pilot.name.split(' ').pop() : 'Enemy';
+const tag = (p, x, y, below) => `<text x="${x}" y="${y + (below ? 50 : -37)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="${many() ? 13.5 : 15}" fill="${COLOR[rel(p)]}" stroke="#fffdf0" stroke-width="4" paint-order="stroke">${label(p)}</text>`;
 // A wedge on the hex side the plane is facing.
-const nose = (p, i, x, y) => `<path transform="translate(${x} ${y}) rotate(${ang(p.h)})" d="M25 -12L37 0L25 12Z" fill="${COLOR[i]}"/>`;
-// Two planes in one hex are drawn smaller and side by side.
+const nose = (h, c, x, y) => `<path transform="translate(${x} ${y}) rotate(${ang(h)})" d="M25 -12L37 0L25 12Z" fill="${c}"/>`;
+// Planes sharing a hex are drawn smaller, side by side or in a ring.
 function spots(ps) {
-  const same = !ps[0].out && !ps[1].out && BM.dist(ps[0], ps[1]) === 0;
-  return ps.map((p, i) => { const [x, y] = pos(p.q, p.r); return same ? { x: x + (i ? 16 : -16), y, k: .5, same } : { x, y, k: 1.05 }; });
+  return ps.map((p) => {
+    const [x, y] = pos(p.q, p.r), mates = ps.filter(o => !o.out && !p.out && o.q === p.q && o.r === p.r), n = mates.length, k = mates.indexOf(p);
+    if (n < 2) return { x, y, k: 1.05, n: 1, i: 0 };
+    const a = Math.PI + k * 2 * Math.PI / n, d = n < 3 ? 16 : 18; return { x: x + d * Math.cos(a), y: y + d * Math.sin(a), k: n < 3 ? .5 : .42, n, i: k };
+  });
+}
+// Name tags go above a plane, or below it when another plane sits just above.
+function tags(ps, sp) {
+  return ps.map((p, i) => {
+    if (p.out) return ''; const { x, y, n, i: k } = sp[i];
+    if (n > 1) return tag(p, x + (n < 3 ? (k ? 12 : -12) : 0), pos(p.q, p.r)[1] + (n > 2 ? (k - (k % 2)) * 7 * (k % 2 ? 1 : -1) : 0), k % 2);
+    const near = (up) => ps.some(o => o !== p && !o.out && BM.dist(o, p) <= 2 && (up ? o.r < p.r : o.r > p.r) && Math.abs(pos(o.q, o.r)[0] - x) < 70);
+    return tag(p, x, y, near(true) && !near(false));
+  }).join('');
 }
 const gone = (p) => ['shot', 'exploded', 'pilot'].includes(p.out);
 function wreck(p) { const [x, y] = pos(p.q, p.r); return `<g transform="translate(${x} ${y})"><circle r="26" fill="#2b2520" opacity=".7"/><path d="M-14 -10L12 12M-12 13L14 -9M0 -18V16" stroke="#6b5a48" stroke-width="5"/><path d="M-6 4C-14 -10 2 -14 -1 -26C12 -14 14 -4 6 6Z" fill="#f08a2c"/></g>`; }
 function drawMap() {
-  const now = view === null, ps = now ? S.game.planes : S.history[view].after, sp = spots(ps);
+  const now = view === null, ps = now ? S.game.planes : S.history[view].after, sp = spots(ps), rec = S.history[now ? S.history.length - 1 : view], mine = ps[S.seat];
   let o = '';
-  if ($('arcs').checked) { if (ghost && now) o += arcs({ ...ps[0], ...ghost }, COLOR[0]); else ps.forEach((p, i) => { if (!p.out) o += arcs(p, COLOR[i]); }); }
-  ps.forEach((p, i) => { if (!p.out) { const [x, y] = pos(p.q, p.r); o += `<polygon points="${hexPts(x, y, sp[i].same && i ? R - 8 : R - 2)}" fill="${COLOR[i]}" fill-opacity=".16" stroke="${COLOR[i]}" stroke-width="4"/>${nose(p, i, x, y)}`; } });
+  if ($('arcs').checked) { if (ghost && now) o += arcs({ ...mine, ...ghost }, COLOR.me); else for (const p of ps) if (!p.out && rel(p) !== 'mate') o += arcs(p, COLOR[rel(p)]); }
+  ps.forEach((p, i) => { if (!p.out) { const [x, y] = pos(p.q, p.r), c = COLOR[rel(p)]; o += `<polygon points="${hexPts(x, y, R - 2 - 6 * sp[i].i)}" fill="${c}" fill-opacity="${sp[i].i ? 0 : .16}" stroke="${c}" stroke-width="${rel(p) === 'mate' ? 3 : 4}"/>${nose(p.h, c, x, y)}`; } });
   if (ghost && now) {
     const [x, y] = pos(ghost.q, ghost.r);
-    o += `<path d="M${ghost.path.map(([q, r]) => pos(q, r).join(' ')).join('L')}" fill="none" stroke="${COLOR[0]}" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/><polygon points="${hexPts(x, y, R - 2)}" fill="#fff" fill-opacity=".45" stroke="${COLOR[0]}" stroke-width="3" stroke-dasharray="7 5"/>${nose(ghost, 0, x, y)}`;
+    o += `<path d="M${ghost.path.map(([q, r]) => pos(q, r).join(' ')).join('L')}" fill="none" stroke="${COLOR.me}" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/><polygon points="${hexPts(x, y, R - 2)}" fill="#fff" fill-opacity=".45" stroke="${COLOR.me}" stroke-width="3" stroke-dasharray="7 5"/>${nose(ghost.h, COLOR.me, x, y)}`;
   }
   $('over').innerHTML = o;
-  const high = !sp[0].same && ps[0].r > ps[1].r; // keep labels on the outside when planes are close
-  $('air').innerHTML = ps.map((p, i) => { if (gone(p)) return wreck(p); return p.out ? '' : plane(p, i, sp[i].x, sp[i].y, ang(p.h), sp[i].k); }).join('')
-    + (ghost && now ? `<g opacity=".75">${plane(ps[0], 0, ...pos(ghost.q, ghost.r), ang(ghost.h))}</g>` : '')
-    + ps.map((p, i) => p.out ? '' : tag(i, sp[i].x + (sp[i].same ? (i ? 12 : -12) : 0), sp[i].y, i ? !high : high)).join('');
-  const rec = S.history[now ? S.history.length - 1 : view];
+  // A wreck stays on the map only for the turn it went down.
+  $('air').innerHTML = ps.map((p, i) => gone(p) ? (rec && !rec.before[i].out ? wreck(p) : '') : p.out ? '' : plane(p, sp[i].x, sp[i].y, ang(p.h), sp[i].k)).join('')
+    + (ghost && now ? `<g opacity=".75">${plane(mine, ...pos(ghost.q, ghost.r), ang(ghost.h))}</g>` : '') + tags(ps, sp);
   if (rec && !ghost) tracers(rec); else $('fx').innerHTML = '';
 }
 
 // Play one recorded turn: planes fly together, then the guns fire.
 function animate(rec, done) {
   cancelAnimationFrame(raf); $('over').innerHTML = $('fx').innerHTML = '';
-  aim(rec.paths.flat().filter(([q, r]) => BM.onBoard(S.game.board, q, r)).map(([q, r]) => pos(q, r)));
+  aim(rec);
   const legs = rec.before.map((p, i) => {
+    if (p.out) return { p };
     const m = BM.move(rec.orders[i].code), pts = rec.paths[i].map(([q, r]) => pos(q, r)), hs = [p.h, ...m.steps.map(d => p.h + d), p.h + m.turn];
     // hs: heading on the way into each hex, ending on the final facing
     return { p, pts, hs, loop: m.restricted };
@@ -169,11 +198,11 @@ function animate(rec, done) {
   const step = (now) => {
     t0 = t0 || now; const t = Math.min(1, (now - t0) / T);
     $('air').innerHTML = legs.map(({ p, pts, hs, loop }, i) => {
-      if (p.out) return gone(p) ? wreck(p) : '';
+      if (p.out) return '';
       const n = hs.length - 1, u = t * n, k = Math.min(n - 1, Math.floor(u)), f = u - k, e = f * f * (3 - 2 * f);
       const a = pts[Math.min(k, pts.length - 1)], b = pts[Math.min(k + 1, pts.length - 1)];
       const s = loop ? 1 + .3 * Math.sin(t * Math.PI) : 1, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
-      return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})">${plane(p, i, x, y, ang(hs[k] + (hs[k + 1] - hs[k]) * e))}</g>`;
+      return `<g transform="translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})">${plane(p, x, y, ang(hs[k] + (hs[k + 1] - hs[k]) * e))}</g>`;
     }).join('');
     if (t >= 1 && !fired) { fired = true; tracers(rec); }
     if (now - t0 < T + (rec.log.some(l => l.shot) ? SH : 150)) raf = requestAnimationFrame(step); else done();
@@ -181,13 +210,16 @@ function animate(rec, done) {
   raf = requestAnimationFrame(step);
 }
 function tracers(rec) {
-  const sp = spots(rec.after.map(p => ({ ...p, out: null })));
-  $('fx').innerHTML = rec.log.filter(l => l.shot).map(({ shot: s }) => {
-    const a = sp[s.seat], b = sp[1 - s.seat], n = s.blue + s.red, side = s.seat ? 7 : -7, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ox = -dy / len * side, oy = dx / len * side;
+  const sp = spots(rec.after.map((p, i) => rec.before[i].out ? p : { ...p, out: null })), shots = rec.log.filter(l => l.shot).map(l => l.shot), hurt = {};
+  for (const s of shots) hurt[s.target] = (hurt[s.target] || 0) + s.blue + s.red;
+  const lines = shots.map((s) => {
+    const a = sp[s.seat], b = sp[s.target], c = COLOR[rel(rec.after[s.seat])], n = s.blue + s.red, side = rel(rec.after[s.seat]) === 'foe' ? 7 : -7, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ox = -dy / len * side, oy = dx / len * side;
     const mx = (a.x + b.x) / 2 + ox * 2.2, my = (a.y + b.y) / 2 + oy * 2.2 + 6;
-    const burst = n ? `<path transform="translate(${b.x} ${b.y}) scale(${.8 + .12 * n})" d="M0 -17L4 -6L15 -9L7 0L16 8L4 7L1 18L-5 7L-16 9L-8 0L-14 -10L-4 -7Z" fill="#f6a531" stroke="#a32716" stroke-width="2"/>` : '';
-    return `<path d="M${a.x + ox} ${a.y + oy}L${b.x + ox} ${b.y + oy}" stroke="${COLOR[s.seat]}" stroke-width="4" stroke-dasharray="9 6"/>${burst}<text x="${mx}" y="${my}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="17" fill="#fff" stroke="${COLOR[s.seat]}" stroke-width="6" paint-order="stroke">${n ? 'Hit' : s.value < 1 ? 'No chance' : 'Miss'}</text>`;
-  }).join('');
+    return [`<path d="M${a.x + ox} ${a.y + oy}L${b.x + ox} ${b.y + oy}" stroke="${c}" stroke-width="4" stroke-dasharray="9 6"/>`,
+      `<text x="${mx}" y="${my}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="17" fill="#fff" stroke="${c}" stroke-width="6" paint-order="stroke">${n ? 'Hit' : s.value < 1 ? 'No chance' : 'Miss'}</text>`];
+  });
+  const burst = Object.entries(hurt).filter(([, n]) => n).map(([t, n]) => `<path transform="translate(${sp[t].x} ${sp[t].y}) scale(${Math.min(1.9, .8 + .12 * n)})" d="M0 -17L4 -6L15 -9L7 0L16 8L4 7L1 18L-5 7L-16 9L-8 0L-14 -10L-4 -7Z" fill="#f6a531" stroke="#a32716" stroke-width="2"/>`);
+  $('fx').innerHTML = lines.map(l => l[0]).join('') + burst.join('') + lines.map(l => l[1]).join('');
 }
 
 // ---------- Panels ----------
@@ -198,10 +230,10 @@ const COL = { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0, 6: -1, 7: 1, 12: -1, 13: 1, 18: -1, 
   8: 2, 9: 3, 10: 4, 11: 5, 14: 2, 15: 3, 16: 4, 17: 5, 20: 2, 21: 3, 22: 4, 23: 5, 24: 6,
   27: 0, 28: 1, 29: 0, 30: 1, 31: 2, 32: -1, 33: 1, 34: -2, 35: 2, 36: 3 };
 const column = (m) => m.num === 1 && m.tail === 'S' ? 0 : m.tail === 'L' ? -COL[m.num] : COL[m.num];
-const me = () => S.game.planes[0], foe = () => S.game.planes[1];
 function drawChart() {
-  const L = BM.legal(me()), all = [...new Set([...BM.chart(me()), ...L.ok])], on = !busy && !S.game.over && view === null;
-  if (L.forced === 'spin' && !S.sel) pick('0S2', false);
+  const out = !!me().out, L = BM.legal(me()), all = [...new Set([...BM.chart(me()), ...L.ok])], on = !busy && !S.game.over && view === null && !out;
+  $('panel').hidden = out && !S.game.over; $('skip').hidden = !out || S.game.over; $('bursts').hidden = out;
+  if (!out && L.forced === 'spin' && !S.sel) pick('0S2', false);
   const wide = Math.max(...all.map(c => Math.abs(column(BM.move(c)) || 0))) - 1; // turn columns on each side
   $('chart').style.gridTemplateColumns = `repeat(${wide}, minmax(0, 1fr)) 6px repeat(3, minmax(0, 1fr)) 6px repeat(${wide}, minmax(0, 1fr))`;
   const place = (m) => { const c = column(m); return wide + 3 + c + (c < -1 ? -1 : c > 1 ? 1 : 0); };
@@ -215,10 +247,11 @@ function drawChart() {
   }
   $('chart').innerHTML = html;
   const exit = ghost && ghost.off;
-  $('commit').disabled = !on || !S.sel;
-  $('commit').textContent = S.game.over ? 'Duel over' : S.sel ? (exit ? 'Commit and leave the map' : `Commit ${S.sel}`) : 'Pick a maneuver';
+  $('commit').disabled = $('skip').disabled = out ? busy || view !== null || !!S.game.over : !on || !S.sel;
+  $('commit').textContent = S.game.over ? (many() ? 'Fight over' : 'Duel over') : out ? 'Watch the next turn' : S.sel ? (exit ? 'Commit and leave the map' : `Commit ${S.sel}`) : 'Pick a maneuver';
   const w = $('why'); w.className = exit ? 'bad' : '';
-  if (exit) w.textContent = 'This flies you off the map and ends the duel.' + (exit === (me().side === 'allied' ? 'west' : 'east') ? ' It is your home edge.' : ' It is the wrong edge, so your score is halved.');
+  if (out && !S.game.over) w.textContent = 'You are out of the fight. Watch how it ends, turn by turn or all at once.';
+  else if (exit) w.textContent = `This flies you off the map and ends ${many() ? 'your part in the fight' : 'the duel'}.` + (exit === (me().side === 'allied' ? 'west' : 'east') ? ' It is your home edge.' : ' It is the wrong edge, so your score is halved.');
   else if (L.forced === 'stall' && !S.game.over) w.textContent = 'Nothing else is flyable this turn, so the plane has to stall.';
   else if (L.forced === 'spin') w.textContent = 'You are in a spin. You recover on a roll of 3 or more.';
   else if (S.sel) { const m = BM.move(S.sel); w.textContent = `Speed ${m.speed}, ${BM.gliding(me()) ? 'gliding, no fuel used' : `uses ${m.speed} fuel`}.${m.stall ? ' A stall risks a spin on a 5 or 6.' : ''} ${oddsLine(S.sel)}`; }
@@ -228,8 +261,8 @@ function drawChart() {
 let oddsKey = '', oddsNow = {};
 const pct = (x) => x > 0 && x < .01 ? 'under 1%' : Math.round(x * 100) + '%';
 function moveOdds(code) {
-  const key = [S.game.turn, S.bursts, S.foeName, S.history.length, S.game.planes[0].type].join();
-  if (key !== oddsKey) { oddsKey = key; const t = BM.canTail(S.game.rules, me(), foe()); oddsNow = AI.odds(S.game, 0, S.bursts, t && S.foeOrder ? BM.move(S.foeOrder.code).tail : null); }
+  const key = [S.game.turn, S.bursts, S.tail, S.game.rng].join();
+  if (key !== oddsKey) { oddsKey = key; oddsNow = AI.odds(S.game, S.seat, S.bursts, S.tail, tailHint()); }
   return oddsNow[code];
 }
 function oddsLine(code) { const o = moveOdds(code); return o ? `Chance to hit ${pct(o.hit)}, to be hit ${pct(o.risk)}.` : ''; }
@@ -244,7 +277,7 @@ function moveTip(code) {
 }
 // Burst odds from straight behind or ahead, at speed 2 or less.
 function burstTip(k) {
-  const p = me(), d = BM.P[p.type], C = BM.CV, base = C.base[k] + C[d.stab][k] + (p.fwd === 1 ? C.single[k] : 0) + (p.firedLast ? C.again[k] : 0);
+  const p = me(), d = BM.P[p.type], C = BM.CV, base = C.base[k] + C[d.stab][k] + (p.fwd === 1 ? C.single[k] : 0) + (!many() && p.firedAt.length ? C.again[k] : 0);
   if (p.fwd < 1) return '<b>No forward guns left</b>';
   return `<b>At ${k} hex${k > 1 ? 'es' : ''}, no deflection</b>` + [['S', 'Short'], ['M', 'Medium'], ['L', 'Long']].map(([b, n]) => { const v = base + C[b][k]; return `<div><span>${n}</span><span>${pct(AI.chance(v))} to hit, about ${AI.harm(v).toFixed(1)} boxes</span></div>`; }).join('') + 'Long bursts jam the guns 1 time in 3. Speed 3 or more, or firing across the target, lowers these.';
 }
@@ -255,9 +288,9 @@ function pick(code, redraw = true) {
   if (redraw) { drawChart(); drawMap(); save(); }
 }
 function drawCards() {
-  const ps = view === null ? S.game.planes : S.history[view].after, open = S.game.rules === 'simplified' || S.game.over;
-  $('cards').innerHTML = ps.map((p, i) => {
-    const d = BM.P[p.type], show = i === 0 || open;
+  const ps = view === null ? S.game.planes : S.history[view].after, rank = { me: 0, mate: 1, foe: 2 }, order = ps.slice().sort((a, b) => rank[rel(a)] - rank[rel(b)]);
+  $('cards').innerHTML = order.map((p) => {
+    const d = BM.P[p.type], r = rel(p), show = known(p), small = many() && r !== 'me';
     const bar = (k, label, max) => {
       if (!show) return `<b>${label}</b><span class="veil">Hidden</span><i>${max} at start</i>`;
       const n = k === 'fuel' ? d.fuel : max, have = k === 'fuel' ? Math.ceil(p.fuel / (p.maxFuel / d.fuel)) : p[k], rows = Math.ceil(n / 20); let c = '';
@@ -265,6 +298,7 @@ function drawCards() {
       return `<b>${label}</b><span class="pips ${k === 'fuel' ? 'f' : ''}"><svg viewBox="0 0 222 ${rows * 11}" aria-hidden="true">${c}</svg></span><i>${p[k]}/${max}</i>`;
     };
     const tags = [];
+    if (p.out) tags.push({ shot: 'Shot down', exploded: 'Exploded', pilot: 'Pilot killed', home: 'Flew home', fled: 'Left the fight', wrong: 'Left over the wrong edge' }[p.out]);
     if (p.fire) tags.push('On fire'); if (p.smoke) tags.push('Smoking'); if (p.spin) tags.push('Spinning');
     if (d.obs && !p.obs) tags.push('Observer killed');
     if (show) {
@@ -274,69 +308,86 @@ function drawCards() {
       if (p.graze) tags.push(p.graze === 'slower' ? 'Pilot grazed: slow down' : 'Pilot grazed: fly straight');
       if (p.obsOut && p.obs) tags.push('Observer wounded'); if (BM.gliding(p)) tags.push('Gliding'); if (p.fwd < d.fwd) tags.push('Gun destroyed');
     }
-    const mv = (c, l) => `<span>${l}${c ? mini(c) + c : '<br>–'}</span>`;
-    return `<section aria-label="${i ? 'Enemy plane' : 'Your plane'}"><div class="top"><svg viewBox="-38 -31 76 62"><g transform="rotate(-90)">${sprite(p.type, p.side)}</g></svg><div><h2>${d.name}</h2><p>${i ? S.foeName : 'You'}, ${p.side === 'allied' ? 'Allied' : 'Central'}<br>Stability ${d.stab}, ${d.fwd} gun${d.fwd > 1 ? 's' : ''}${d.obs ? ' and observer' : ''}<br>${p.score} point${p.score === 1 ? '' : 's'}</p></div><div class="last">${mv(p.last, 'Last')}${mv(p.prev, 'Before')}</div></div>
-    <div class="boxes">${bar('engine', 'Engine', d.engine)}${bar('wings', 'Wings', d.wings)}${bar('fuselage', 'Fuselage', d.fuselage)}${bar('tail', 'Tail', d.tail)}${bar('fuel', 'Fuel', p.maxFuel)}</div>${i === 0 ? '' : `<p class="secret">${!show ? 'Enemy damage and fuel are hidden under these rules.' : S.game.rules === 'simplified' ? 'Simplified rules show enemy damage and fuel.' : 'The duel is over, so enemy damage and fuel are revealed.'}</p>`}${tags.length ? `<div class="tags">${tags.map(t => `<span>${t}</span>`).join('')}</div>` : ''}</section>`;
+    const mv = (c, l) => `<span>${l}${c ? mini(c) + c : '<br>–'}</span>`, new_ = `When new: engine ${d.engine}, wings ${d.wings}, fuselage ${d.fuselage}, tail ${d.tail}, fuel ${p.maxFuel}. `;
+    const note = r === 'me' ? '' : !show ? (small ? new_ + 'Damage hidden.' : 'Enemy damage and fuel are hidden under these rules.') : small ? '' : S.game.rules === 'simplified' ? 'Simplified rules show enemy damage and fuel.' : 'The duel is over, so enemy damage and fuel are revealed.';
+    const role = { me: 'You', mate: p.pilot.name + ', your wingman', foe: p.pilot.name + (many() ? ', enemy' : '') }[r];
+    return `<section class="${r}${p.out ? ' outed' : ''}" aria-label="${who(p)}, ${d.name}"><div class="top"><svg viewBox="-38 -31 76 62"><g transform="rotate(-90)">${sprite(p.type, p.side)}</g></svg><div><h2>${d.name}</h2><p>${role}${r === 'me' || !many() ? `, ${p.side === 'allied' ? 'Allied' : 'Central'}` : ''}<br>Stability ${d.stab}, ${d.fwd} gun${d.fwd > 1 ? 's' : ''}${d.obs ? ' and observer' : ''}<br>${p.score} point${p.score === 1 ? '' : 's'}${p.kills ? `, ${p.kills} kill${p.kills > 1 ? 's' : ''}` : ''}</p></div><div class="last">${mv(p.last, 'Last')}${mv(p.prev, 'Before')}</div></div>
+    ${small && !show ? '' : `<div class="boxes">${bar('engine', 'Engine', d.engine)}${bar('wings', 'Wings', d.wings)}${bar('fuselage', 'Fuselage', d.fuselage)}${bar('tail', 'Tail', d.tail)}${bar('fuel', 'Fuel', p.maxFuel)}</div>`}${note ? `<p class="secret">${note}</p>` : ''}${tags.length ? `<div class="tags">${tags.map(t => `<span>${t}</span>`).join('')}</div>` : ''}</section>`;
   }).join('');
 }
+// Points table for team fights. A click on a row finds that plane on the map.
+function drawStandings() {
+  const box = $('standings'); box.hidden = !many(); if (box.hidden) return;
+  const ps = view === null ? S.game.planes : S.history[view].after, word = { shot: 'Shot down', exploded: 'Shot down', pilot: 'Shot down', home: 'Flew home', fled: 'Left', wrong: 'Wrong edge' };
+  const rows = ps.slice().sort((a, b) => b.score - a.score || b.kills - a.kills || (isOpen() ? a.taken - b.taken : 0));
+  $('table').innerHTML = `<tr><th>Pilot</th><th>Plane</th><th>Kills</th><th>Points</th></tr>` + rows.map(p => `<tr class="${rel(p)}${p.out ? ' outed' : ''}"><td><button data-find="${p.seat}" ${p.out ? 'disabled' : ''}>${who(p)}</button>${p.out ? `<small>${word[p.out]}</small>` : ''}</td><td>${BM.P[p.type].name}</td><td>${p.kills}</td><td>${p.score}</td></tr>`).join('');
+}
 const chits = (list) => list.map(c => `<span class="${c.color === 'blue' ? 'B' : 'R'}">${c.text}</span>`).join(', ');
+// One thing that happened to a plane, in words, or '' if the player isn't allowed to know.
+function eventLine(l, rec) {
+  const p = rec.after[l.seat];
+  if (l.text === 'burn') return `${whose(p)} plane is burning${known(p) ? ': ' + chits(l.chits) : ''}.`;
+  if (l.end) return ending(p, l, rec);
+  if (!known(p) && (l.secret || /jammed|cleared/.test(l.text))) return '';
+  return `${who(p)}: ${l.text}${/!$/.test(l.text) ? '' : '.'}`;
+}
 function drawLog() {
-  const open = S.game.rules === 'simplified' || S.game.over, nm = [ 'You', S.foeName ];
   $('log').innerHTML = S.history.slice().reverse().map(rec => {
-    const o = [`${nm[0]} flew ${rec.orders[0].code}, ${nm[1]} flew ${rec.orders[1].code}.`];
+    const o = [list(rec.after.filter(p => rec.orders[p.seat]).sort((a, b) => (b.seat === S.seat) - (a.seat === S.seat)).map(p => `${who(p)} flew ${rec.orders[p.seat].code}`)) + '.'];
     if (!rec.log.some(l => l.shot)) o.push('Nobody had a shot.');
     for (const l of rec.log) {
-      if (l.shot) {
-        const [a, b] = shotLine(l.shot, open); o.push(`${a}<small>${b}</small>`);
-      } else if (l.text === 'burn') o.push(`${l.seat ? nm[1] + "'s" : 'Your'} plane burns${!l.seat || open ? ': ' + chits(l.chits) : ''}.`);
-      else if (l.seat && !open && (l.secret || /jammed|cleared/.test(l.text))) continue;
-      else if (l.end) o.push(ending(rec.after[l.seat], l.seat, rec));
-      else o.push(`${l.seat ? nm[1] : 'You'}: ${l.text}${/!$/.test(l.text) ? '' : '.'}`);
+      if (l.shot) { const [a, b] = shotLine(l.shot, rec); o.push(`${a}<small>${b}</small>`); }
+      else { const t = eventLine(l, rec); if (t) o.push(t); }
     }
     return `<h3>Turn ${rec.turn}</h3>${o.map(x => `<p>${x}</p>`).join('')}`;
-  }).join('') || '<p>Nothing yet. Both planes are closing in.</p>';
+  }).join('') || `<p>Nothing yet. ${many() ? 'Both sides' : 'Both planes'} are closing in.</p>`;
 }
-// What the guns did this turn, in plain words.
-function shotLine(s, open) {
-  const n = s.blue + s.red, who = (s.seat ? S.foeName : 'You') + (s.gun === 'obs' ? (s.seat ? "'s observer" : 'r observer') : ''), at = s.d ? `from ${s.d} hex${s.d > 1 ? 'es' : ''} away` : 'from the same hex';
+// What one gun did this turn, in plain words.
+function shotLine(s, rec) {
+  const a = rec.after[s.seat], b = rec.after[s.target], n = s.blue + s.red, you = s.seat === S.seat;
+  const name = s.gun === 'obs' ? `${whose(a)} observer` : who(a), at = `${many() ? `at ${s.target === S.seat ? 'you' : who(b)} ` : ''}${s.d ? `from ${s.d} hex${s.d > 1 ? 'es' : ''} away` : 'from the same hex'}`;
   const sum = `${s.parts.map(([a, v], k) => `${a} ${k && v > 0 ? '+' : ''}${v}`).join(', ')} = ${s.value}${s.die ? `, plus a roll of ${s.die} = ${s.value + s.die}` : ''}`;
-  if (s.value < 1) return [`${who} fired ${at} with no chance to hit. The modifiers cancelled the shot.`, sum];
-  if (!n) return [`${who} fired ${at} and missed. The total was ${s.value + s.die}, and a hit needs 5.`, sum];
+  if (s.value < 1) return [`${name} fired ${at} with no chance to hit. The modifiers cancelled the shot.`, sum];
+  if (!n) return [`${name} fired ${at} and missed. The total was ${s.value + s.die}, and a hit needs 5.`, sum];
+  if (s.late) return [`${name} fired ${at} and <b>hit</b>, but the plane was already going down.`, sum];
   const c = [s.blue && `<span class="B">${s.blue} light</span>`, s.red && `<span class="R">${s.red} heavy</span>`].filter(Boolean).join(' and ');
-  const what = s.seat || open ? ': ' + chits(s.chits) : '. Damage to the enemy stays hidden';
-  return [`${who} fired ${at} and <b>hit</b>, ${c}${what}.`, sum];
+  const what = known(b) ? ': ' + chits(s.chits) : you ? '. Damage to the enemy stays hidden' : '';
+  return [`${name} fired ${at} and <b>hit</b>, ${c}${what}.`, sum];
 }
-// How a plane's duel ended, told as a story but always naming the part that gave out.
-// A burn entry in the last turn means the fire did it, because a plane already down doesn't burn.
-function ending(p, seat, rec) {
-  const who = seat ? S.foeName : 'You', whose = seat ? S.foeName + "'s" : 'Your';
-  const fire = rec.log.some(l => l.text === 'burn' && l.seat === seat), part = ['wings', 'fuselage', 'tail'].find(k => p[k] <= 0);
-  if (p.out === 'exploded') return `${whose} fuel tank exploded in a ball of flame!`;
-  if (p.out === 'pilot') return seat ? `${who} was hit and killed at the controls!` : 'You were hit and killed at the controls!';
-  if (p.out === 'shot') return {
-    wings: fire ? `Fire ate through ${seat ? whose : 'your'} wings and they folded!` : `${whose} wings were shot to pieces and folded!`,
-    fuselage: fire ? `${whose} fuselage burned through and broke apart!` : `${whose} fuselage was shot to pieces and broke apart!`,
-    tail: fire ? `${whose} tail burned away!` : `${whose} tail was shot off!` }[part] || `${who} ${seat ? 'was' : 'were'} shot down!`;
-  return { wrong: `${who} strayed off the wrong edge of the map and lost half the points.`, home: `${who} limped home with honor.`, fled: `${who} broke off and ran for home.` }[p.out] || '';
+// How a plane left the fight, told as a story but always naming the part that gave out. e is its closing log entry.
+function ending(p, e, rec) {
+  const you = p.seat === S.seat, name = who(p), own = whose(p), fire = e.burned, part = ['wings', 'fuselage', 'tail'].find(k => p[k] <= 0);
+  const by = many() && e.by && e.by.length ? ` ${e.by.length > 1 ? 'Shared kill' : 'Kill'} for ${list(e.by.map(k => k === S.seat ? 'you' : rec.after[k].pilot.name))}.` : '';
+  if (p.out === 'exploded') return `${own} fuel tank exploded in a ball of flame!${by}`;
+  if (p.out === 'pilot') return `${name} ${you ? 'were' : 'was'} hit and killed at the controls!${by}`;
+  if (p.out === 'shot') return ({
+    wings: fire ? `Fire ate through ${you ? 'your' : own} wings and they folded!` : `${own} wings were shot to pieces and folded!`,
+    fuselage: fire ? `${own} fuselage burned through and broke apart!` : `${own} fuselage was shot to pieces and broke apart!`,
+    tail: fire ? `${own} tail burned away!` : `${own} tail was shot off!` }[part] || `${name} ${you ? 'were' : 'was'} shot down!`) + by;
+  return { wrong: `${name} strayed off the wrong edge of the map and lost half the points.`, home: `${name} limped home with honor.`, fled: `${name} broke off and ran for home.` }[p.out] || '';
 }
 function report() {
-  const g = S.game, rec = S.history[view === null ? S.history.length - 1 : view], open = g.rules === 'simplified' || g.over, el = $('report');
-  if (!rec) { el.innerHTML = '<p>Pick a maneuver, then commit. Your guns fire by themselves if the enemy ends up in the shaded hexes ahead of you.</p>'; return; }
-  let o = '';
+  const g = S.game, rec = S.history[view === null ? S.history.length - 1 : view], el = $('report');
+  if (!rec) { el.innerHTML = '<p>Pick a maneuver, then commit. Your guns fire by themselves if an enemy ends up in the shaded hexes ahead of you.</p>'; return; }
+  let o = ''; const p = (t) => { if (t) o += `<p>${t}</p>`; }, ends = rec.log.filter(l => l.end);
   if (g.over && view === null) {
-    const [a, b] = g.planes;
-    o += `<button id="rematch">Fly it again</button><p><h2>${g.over.win === 0 ? 'You win' : g.over.win === 1 ? `${S.foeName} wins` : 'A draw'}</h2>${[ending(b, 1, rec), ending(a, 0, rec)].filter(Boolean).join(' ')} Points: ${a.score} to ${b.score}.</p>`;
+    const won = g.over.side === null ? 'A draw' : g.over.side === me().side ? (many() ? 'Your side wins' : 'You win') : many() ? 'The enemy wins' : `${foes()[0].pilot.name} wins`, top = g.planes[g.over.best];
+    const points = many() ? `Top pilot: ${who(top)}, with ${top.score} points${top.kills ? ` and ${top.kills} kill${top.kills > 1 ? 's' : ''}` : ''}.` : `Points: ${me().score} to ${foes()[0].score}.`;
+    o += `<button id="rematch">Fly it again</button><p><h2>${won}</h2>${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
   }
-  const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => !s.seat), theirs = shots.filter(s => s.seat);
-  o += (mine.length ? mine.map(s => `<p>${shotLine(s, open)[0]}</p>`).join('') : `<p>You had no shot: ${BM.noShot(rec.after[0], rec.after[1], rec.before[0])}.</p>`) + theirs.map(s => `<p>${shotLine(s, open)[0]}</p>`).join('');
-  o += rec.log.filter(l => !l.shot && l.text !== 'burn' && !l.end && (!l.seat || open || !(l.secret || /jammed|cleared/.test(l.text)))).map(l => `<p>${l.seat ? S.foeName : 'You'}: ${l.text}.</p>`).join('');
-  o += rec.log.filter(l => l.text === 'burn').map(l => `<p>${l.seat ? S.foeName + "'s" : 'Your'} plane is burning${!l.seat || open ? ': ' + chits(l.chits) : ''}.</p>`).join('');
-  el.innerHTML = `${o}`; el.scrollTop = 0;
-  if ($('rematch')) $('rematch').onclick = () => begin(S.opts);
+  const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => s.seat === S.seat), atMe = shots.filter(s => s.target === S.seat), rest = shots.filter(s => !mine.includes(s) && !atMe.includes(s));
+  if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
+  atMe.forEach(s => p(shotLine(s, rec)[0]));
+  rec.log.filter(l => l.seat === S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
+  if (!g.over || view !== null) ends.forEach(l => p(eventLine(l, rec)));
+  rest.forEach(s => p(shotLine(s, rec)[0]));
+  rec.log.filter(l => l.seat !== S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
+  el.innerHTML = o; el.scrollTop = 0;
+  if ($('rematch')) $('rematch').onclick = () => begin(S.setup);
 }
 function alarm() {
   const p = me(), el = $('alarm'), a = [], obs = BM.P[p.type].obs; el.hidden = true;
-  if (S.game.over || view !== null || busy) return;
+  if (S.game.over || view !== null || busy || p.out) return;
   if (p.jamF) a.push('<b>Guns jammed.</b> Fly a straight (S) maneuver from above the Restricted line, then roll 4 or more to clear them.');
   if (p.jamO && p.obs) a.push('<b>Observer gun jammed.</b> It rolls to clear by itself each turn.');
   if (p.fwd < 1 && !(obs && p.obs)) a.push('<b>No working guns.</b> You can fly home over your own edge with honor.');
@@ -350,45 +401,72 @@ function drawRest() {
   const n = S.history.length, at = view === null ? n : view + 1, g = S.game;
   $('first').disabled = $('back').disabled = busy || at <= 1; $('fwd').disabled = $('live').disabled = busy || view === null; $('again').disabled = busy || !n;
   $('when').textContent = !n ? 'No turns flown yet' : view === null ? `After turn ${n}` : `Looking back at turn ${at} of ${n}`;
-  const t = $('hint'), tails = [BM.canTail(g.rules, me(), foe()), BM.canTail(g.rules, foe(), me())];
-  t.hidden = g.over || !(tails[0] || tails[1]);
-  if (tails[0]) t.textContent = `You are tailing ${S.foeName}. Their next move goes ${{ L: 'left', S: 'straight', R: 'right' }[BM.move(S.foeOrder.code).tail]}.`;
-  else if (tails[1]) t.textContent = `${S.foeName} is tailing you and will see whether you go left, straight or right.`;
-  $('status').textContent = busy ? 'Planes are moving' : g.over ? 'The duel is over' : `Turn ${g.turn}: choose your maneuver`;
+  const t = $('hint'), after = foes().filter(e => BM.canTail(g.rules, e, me())).map(e => e.pilot.name), can = tailable(), way = { L: 'left', S: 'straight', R: 'right' }, o = [];
+  if (S.tail !== null) o.push(`You are tailing ${g.planes[S.tail].pilot.name}. Their next move goes ${way[tailHint()]}.`);
+  else if (can.length) o.push(`You can tail one of these planes and see which way it goes next. Your choice stands for this turn. ${can.map(e => `<button data-tail="${e.seat}">Tail ${e.pilot.name}</button>`).join(' ')}`);
+  if (after.length) o.push(`${list(after)} ${after.length > 1 ? 'are in position to tail you and may' : many() ? 'is in position to tail you and may' : 'is tailing you and will'} see whether you go left, straight or right.`);
+  t.hidden = !!g.over || !!me().out || !o.length; t.innerHTML = o.map(x => `<div>${x}</div>`).join('');
+  $('status').textContent = busy ? 'Planes are moving' : g.over ? `The ${many() ? 'fight' : 'duel'} is over` : me().out ? `Turn ${g.turn}: the fight goes on without you` : `Turn ${g.turn}: choose your maneuver`;
 }
 function drawBursts() {
   $('bursts').innerHTML = [['0–1 hex', 1], ['2 hexes', 2], ['3 hexes', 3]].map(([l, k]) => `<label data-burst="${k}">Burst, ${l}<select id="b${k}">${[['S', 'Short'], ['M', 'Medium'], ['L', 'Long']].map(([v, n]) => `<option value="${v}"${S.bursts[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('');
 }
-function draw() { drawMap(); drawChart(); drawCards(); drawLog(); drawRest(); report(); alarm(); aim(); }
+function draw() { drawMap(); drawChart(); drawCards(); drawStandings(); drawLog(); drawRest(); report(); alarm(); aim(); }
 
 // ---------- Turns ----------
-function planFoe() { // The enemy commits now, unless it is tailing you.
-  S.foeOrder = null;
-  if (S.game.over || BM.canTail(S.game.rules, foe(), me())) return;
-  S.foeOrder = AI.choose(S.game, 1, S.opts.level, S.style);
+// Enemies the player may tail this turn, leaving out any that would close a circle.
+const tailable = () => me().out || S.game.over ? [] : foes().filter(e => BM.canTail(S.game.rules, me(), e) && !BM.closesCircle(S.tails, S.seat, e.seat));
+const tailHint = () => S.tail === null ? null : BM.move(S.orders[S.tail].code).tail;
+// Start of a turn: every AI pilot commits now, except those tailing the player, who wait for the player's move.
+function openTurn() {
+  S.tail = null; S.tails = S.orders = S.game.planes.map(() => null);
+  if (S.game.over) return;
+  S.tails = AI.tails(S.game); S.orders = AI.plan(S.game, S.tails);
+  const can = tailable(); if (can.length === 1) S.tail = can[0].seat; // with a choice of targets, the player decides
+}
+function advance() {
+  const { game, record } = BM.resolve(S.game, AI.plan(S.game, S.tails, S.orders));
+  S.game = game; S.history.push(record); S.sel = null; ghost = null; openTurn(); return record;
 }
 function commit() {
-  if (busy || view !== null || !S.sel || S.game.over || !BM.legal(me()).ok.includes(S.sel)) return;
-  const order = { code: S.sel, bursts: S.bursts };
-  const theirs = S.foeOrder || AI.choose(S.game, 1, S.opts.level, S.style, BM.move(S.sel).tail);
-  const { game, record } = BM.resolve(S.game, [order, theirs]);
-  S.game = game; S.history.push(record); S.sel = null; ghost = null; planFoe(); save();
-  play(record, null);
+  if (busy || view !== null || S.game.over) return;
+  if (!me().out) {
+    if (!S.sel || !BM.legal(me()).ok.includes(S.sel)) return;
+    S.orders[S.seat] = { code: S.sel, bursts: S.bursts, tail: S.tail };
+  }
+  const rec = advance(); save(); play(rec, null);
+}
+// The player is out: fly the rest of the fight without stopping, a few turns at a time so the page stays alive.
+function skip() {
+  if (busy || view !== null || S.game.over || !me().out) return;
+  busy = true; drawChart(); const keep = S;
+  const go = () => {
+    if (S !== keep || !busy) return; const t = Date.now();
+    while (!S.game.over && S.game.turn < 400 && Date.now() - t < 60) advance();
+    if (!S.game.over && S.game.turn < 400) { $('status').textContent = `Flying on: turn ${S.game.turn}`; return setTimeout(go); }
+    busy = false; save(); draw();
+  };
+  go();
 }
 function play(rec, then) {
   busy = true; const keep = S.game, h = S.history;
-  drawChart(); $('commit').textContent = 'Planes are moving'; $('status').textContent = 'Planes are moving'; $('hint').hidden = $('alarm').hidden = true; $('why').textContent = ''; $('report').innerHTML = '<p>Both planes are moving.</p>';
+  drawChart(); $('commit').textContent = 'Planes are moving'; $('status').textContent = 'Planes are moving'; $('hint').hidden = $('alarm').hidden = true; $('why').textContent = ''; $('report').innerHTML = `<p>${many() ? 'All' : 'Both'} planes are moving.</p>`;
   for (const id of ['first', 'back', 'again', 'fwd', 'live']) $(id).disabled = true;
   animate(rec, () => { busy = false; if (S.game !== keep) return; view = then; draw(); });
 }
-function begin(opts) {
+// Names and flying styles are dealt out fresh for each fight. A setup that already names its pilots keeps them.
+function crew(setup) {
+  const pool = { allied: NAMES.allied.slice(), central: NAMES.central.slice() }, st = Object.keys(AI.STYLES), draw = (l) => l.splice(Math.floor(Math.random() * l.length), 1)[0];
+  return setup.planes.map(p => p.pilot.kind === 'human' || p.pilot.fixed ? p : { ...p, pilot: { ...p.pilot, id: null, name: draw(pool[p.side]), style: st[Math.floor(Math.random() * st.length)] } });
+}
+function begin(setup) {
   cancelAnimationFrame(raf); busy = false; view = null; ghost = null; if (mode === 'hand') setMode0();
-  const game = BM.newGame(opts), names = NAMES[game.planes[1].side], st = Object.keys(AI.STYLES);
-  S = { v: 1, opts, game, history: [], sel: null, bursts: S ? S.bursts : 'MMMM', foeName: names[Math.floor(Math.random() * names.length)], style: st[Math.floor(Math.random() * st.length)], foeOrder: null };
-  planFoe(); layMap(); drawBursts(); draw(); centre(); save();
+  const full = { ...setup, planes: crew(setup) }, seat = full.planes.findIndex(p => p.pilot.kind === 'human');
+  S = { v: 2, setup: full, game: BM.newGame(full), history: [], seat, sel: null, bursts: S ? S.bursts : 'MMMM', tail: null, tails: [], orders: [] };
+  openTurn(); layMap(); drawBursts(); draw(); centre(); save();
 }
 function centre() { const c = $('chart').parentNode; c.scrollLeft = (c.scrollWidth - c.clientWidth) / 2; }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const save = () => Store.save(S);
 
 // ---------- Controls ----------
 let lastPick = { c: '', t: 0 };
@@ -411,7 +489,7 @@ function showTip(el) {
 }
 function hideTip() { $('tip').hidden = true; tipFor = null; }
 function preview(code) {
-  if (busy || S.game.over || view !== null) return;
+  if (busy || S.game.over || view !== null || me().out) return;
   const c = code && BM.legal(me()).ok.includes(code) ? code : S.sel; ghost = c ? ghostFor(c) : null; drawMap();
 }
 addEventListener('pointerover', (e) => {
@@ -439,7 +517,9 @@ $('chart').addEventListener('click', (e) => {
   if (b.getAttribute('aria-disabled') === 'true') { $('why').className = 'bad'; $('why').textContent = `${b.dataset.c}: ${view !== null ? 'go back to the latest turn to choose a move.' : BM.legal(me()).why[b.dataset.c]}`; return; }
   pick(b.dataset.c); $('chart').querySelector(`[data-c="${b.dataset.c}"]`).focus({ preventScroll: true });
 });
-$('commit').onclick = commit;
+$('commit').onclick = commit; $('skip').onclick = skip;
+$('hint').addEventListener('click', (e) => { const b = e.target.closest('[data-tail]'); if (!b || busy || view !== null || S.tail !== null) return; S.tail = +b.dataset.tail; save(); drawChart(); drawRest(); });
+$('table').addEventListener('click', (e) => { const b = e.target.closest('[data-find]'); if (!b) return; const p = (view === null ? S.game.planes : S.history[view].after)[+b.dataset.find], [x, y] = pos(p.q, p.r); setMode('hand'); glide({ x, y, w: 520, h: 380 }); });
 $('order').addEventListener('change', () => { const v = [1, 2, 3].map(k => $('b' + k).value); S.bursts = v[0] + v.join(''); save(); if (!busy) drawChart(); });
 $('arcs').onchange = drawMap;
 const look = (k) => { view = k >= S.history.length - 1 ? null : Math.max(0, k); draw(); };
@@ -451,24 +531,49 @@ $('again').onclick = () => play(S.history[view === null ? S.history.length - 1 :
 $('helpBtn').onclick = () => $('help').showModal();
 $('helpOk').onclick = () => $('help').close();
 $('cancel').onclick = () => $('setup').close();
+// The New duel form. rows holds one entry per plane: yours first on your side, then wingmen, and the enemies.
+let rows = null; const MAX = 9;
+const other = (side) => side === 'allied' ? 'central' : 'allied', usual = { allied: ['CAM', 'SE5', 'S13', 'SNI', 'N28'], central: ['DR1', 'DV7', 'AL5', 'PF3', 'SS3'] };
+function drawForm() {
+  const opt = (m, sel) => Object.entries(m).map(([k, n]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${n}</option>`).join('');
+  const planes = (sel) => ['allied', 'central'].map(s => `<optgroup label="${s === 'allied' ? 'Allied' : 'Central'}">${opt(Object.fromEntries(Object.entries(BM.P).filter(([, d]) => d.side === s).map(([k, d]) => [k, d.name])), sel)}</optgroup>`).join('');
+  const row = (t, k) => { const r = rows[t][k], you = t === 'mine' && !k, n = t === 'mine' ? `Wingman${rows.mine.length > 2 ? ' ' + k : ''}` : `Enemy${rows.foes.length > 1 ? ' ' + (k + 1) : ''}`;
+    return `<div class="unit"><label>${you ? 'Your' : n} plane<select data-row="${t},${k},type">${planes(r.type)}</select></label>${you ? '' : `<label>${n} pilot<select data-row="${t},${k},level">${opt(LEVELS, r.level)}</select></label>`}${you || (t === 'foes' && rows.foes.length < 2) ? '' : `<button data-drop="${t},${k}" aria-label="Remove ${n.toLowerCase()}" data-tip="Remove this plane">×</button>`}</div>`; };
+  const size = rows.mine.length === rows.foes.length ? rows.mine.length : 0;
+  $('form').innerHTML = `<div id="sizes" role="group" aria-label="Size of the fight">${[1, 2, 3, 4, 6].map(n => `<button data-size="${n}" aria-pressed="${n === size}">${n} against ${n}</button>`).join('')}</div>
+  <div class="team"><h3>Your side</h3>${rows.mine.map((_, k) => row('mine', k)).join('')}<button data-add="mine" ${rows.mine.length >= MAX ? 'disabled' : ''}>Add a wingman</button></div>
+  <div class="team"><h3>Enemy side</h3>${rows.foes.map((_, k) => row('foes', k)).join('')}<button data-add="foes" ${rows.foes.length >= MAX ? 'disabled' : ''}>Add an enemy</button></div>
+  <label>Fuel, all planes<select data-opt="fuel">${opt({ 1: 'Normal tank', 2: 'Double', 3: 'Triple', 4: 'Four times', 5: 'Five times' }, rows.fuel)}</select></label>
+  <label>Map size<select data-opt="board">${opt({ auto: 'Fits the fight', small: 'Small, 17 by 11', medium: 'Medium, 23 by 15', large: 'Large, 29 by 19' }, rows.board)}</select></label>
+  <label style="grid-column:1/-1">Rules<select data-opt="rules">${opt(RULES, rows.rules)}</select></label>`;
+}
+function resize(t, n) {
+  const l = rows[t], side = t === 'mine' ? BM.P[rows.mine[0].type].side : other(BM.P[rows.mine[0].type].side);
+  while (l.length > n) l.pop();
+  while (l.length < n) l.push({ type: usual[side][l.length % 5], level: l.length ? l[l.length - 1].level || 'veteran' : 'veteran' });
+}
 $('newBtn').onclick = () => {
-  const o = S.opts, planes = (sel) => ['allied', 'central'].map(s => `<optgroup label="${s === 'allied' ? 'Allied' : 'Central'}">${Object.entries(BM.P).filter(([, d]) => d.side === s).map(([k, d]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${d.name}</option>`).join('')}</optgroup>`).join('');
-  const list = (m, sel) => Object.entries(m).map(([k, n]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${n}</option>`).join('');
-  $('form').innerHTML = `<div><label>Your plane<select id="fYou">${planes(o.you)}</select></label>
-  <label>Fuel, both planes<select id="fFuel">${list({ 1: 'Normal tank', 2: 'Double', 3: 'Triple' }, o.fuel)}</select></label></div>
-  <div><label>Enemy plane<select id="fFoe">${planes(o.foe)}</select></label>
-  <label>Enemy pilot<select id="fLevel">${list({ rookie: 'Rookie', veteran: 'Veteran', ace: 'Ace' }, o.level)}</select></label></div>
-  <label style="grid-column:1/-1">Rules<select id="fRules">${list(RULES, o.rules)}</select></label>`;
-  $('setup').showModal();
+  const s = S.setup, side = s.planes[S.seat].side, pick = (p) => ({ type: p.type, level: p.pilot.level });
+  rows = { mine: [pick(s.planes[S.seat]), ...s.planes.filter((p, i) => p.side === side && i !== S.seat).map(pick)], foes: s.planes.filter(p => p.side !== side).map(pick), fuel: s.fuel, rules: s.rules, board: s.board || 'auto' };
+  drawForm(); $('setup').showModal();
 };
+$('form').addEventListener('change', (e) => {
+  const d = e.target.dataset; if (d.opt) rows[d.opt] = d.opt === 'fuel' ? +e.target.value : e.target.value;
+  if (d.row) { const [t, k, f] = d.row.split(','); rows[t][k][f] = e.target.value; }
+});
+$('form').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.size) { resize('mine', +d.size); resize('foes', +d.size); } else if (d.add) resize(d.add, rows[d.add].length + 1); else if (d.drop) { const [t, k] = d.drop.split(','); rows[t].splice(+k, 1); } else return;
+  drawForm(); const again = $('form').querySelector(d.size ? `[data-size="${d.size}"]` : `[data-add="${d.add || d.drop.split(',')[0]}"]`); if (again) again.focus();
+});
 // ---------- Problem reports ----------
 const oops = []; addEventListener('error', (e) => { if (oops.length < 5) oops.push(`${e.message} (${String(e.filename).split('/').pop()}:${e.lineno})`); });
 let packed = '';
 function writeReport() {
-  const o = S.opts, plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; }, d = S.draft || {};
-  $('bugOut').value = `Blue Max duel: problem report\nFrom: ${d.name || '(no name)'}\nWhat went wrong: ${d.text || '(nothing written)'}\n
-Duel: ${BM.P[o.you].name} against ${BM.P[o.foe].name}, ${o.level} pilot, rules: ${RULES[o.rules].split(':')[0]}, fuel x${o.fuel}
-Turns flown: ${S.history.length}${view === null ? '' : `, looking back at turn ${S.history[view].turn}`}${S.game.over ? ', duel over' : ''}
+  const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; }, d = S.draft || {};
+  $('bugOut').value = `Blue Max: problem report\nFrom: ${d.name || '(no name)'}\nWhat went wrong: ${d.text || '(nothing written)'}\n
+Fight: ${S.game.planes.map(p => `${who(p)} in ${BM.P[p.type].name} (${p.side}${p.pilot.level ? ', ' + p.pilot.level : ''})`).join('; ')}. Rules: ${RULES[S.game.rules].split(':')[0]}, fuel x${S.setup.fuel}
+Turns flown: ${S.history.length}${view === null ? '' : `, looking back at turn ${S.history[view].turn}`}${S.game.over ? ', fight over' : ''}
 Under the map: ${plain($('report').innerHTML.replace(/<\/(p|h2|button)>/g, ' ')).replace(/\s+/g, ' ').trim()}
 Browser: ${navigator.userAgent}, window ${innerWidth}x${innerHeight}${oops.length ? '\nErrors: ' + oops.join('; ') : ''}\n
 Duel data, please keep this part:\n${packed}\n`;
@@ -485,17 +590,18 @@ $('bugCopy').onclick = async () => {
   catch (e) { $('bug').querySelector('details').open = true; $('bugOut').focus(); $('bugOut').select(); $('bugSaid').textContent = 'Your browser blocked copying. The report is selected, so copy it with Ctrl+C or Cmd+C.'; }
 };
 $('bugClose').onclick = () => $('bug').close();
-$('start').onclick = () => { $('setup').close(); begin({ you: $('fYou').value, foe: $('fFoe').value, level: $('fLevel').value, fuel: +$('fFuel').value, rules: $('fRules').value }); };
+$('start').onclick = () => {
+  $('setup').close(); const side = BM.P[rows.mine[0].type].side, ai = (s) => (r) => ({ type: r.type, side: s, pilot: { kind: 'ai', level: r.level || 'veteran' } });
+  begin({ rules: rows.rules, fuel: rows.fuel, board: rows.board === 'auto' ? undefined : rows.board, planes: [{ type: rows.mine[0].type, side, pilot: { id: 'me', name: 'You', kind: 'human' } }, ...rows.mine.slice(1).map(ai(side)), ...rows.foes.map(ai(other(side)))] });
+};
 addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === document.body) commit(); });
 
 function start(data) {
-  let old = data && data.game ? data : null;
-  if (!old) try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-  if (old && old.v === 1 && old.game && BM.P[old.opts.you]) {
-    S = old; layMap(); drawBursts(); if (S.sel) pick(S.sel, false); draw(); centre();
-  } else begin({ you: 'CAM', foe: 'DR1', level: 'veteran', fuel: 1, rules: 'advanced' });
+  let old = null; try { old = Store.upgrade(data); } catch (e) {} old = old || Store.load();
+  if (!old) return begin({ rules: 'advanced', fuel: 1, planes: [{ type: 'CAM', side: 'allied', pilot: { id: 'me', name: 'You', kind: 'human' } }, { type: 'DR1', side: 'central', pilot: { kind: 'ai', level: 'veteran' } }] });
+  S = old; if (!S.orders) openTurn(); layMap(); drawBursts(); if (S.sel) pick(S.sel, false); draw(); centre();
 }
 const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => S);
+if (hot && hot.snapshot) hot.snapshot(() => ({ ...Report.slim(S), draft: S.draft }));
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
 }
