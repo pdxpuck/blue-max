@@ -32,7 +32,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - First one-on-one duel is playable: (private link)
 - All 19 planes, three AI skill levels, four rule sets.
 - Combat tables and interface notes are in the project's files
-  (combat-tables.md, interface-notes.md), and so is the source code (duel).
+  (combat-tables.md, interface-notes.md). The source code is on GitHub.
 
 ## Stretch goal
 - A miniatures version for board game nights, once the computer game's
@@ -50,8 +50,8 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   against sources; mark any colors that historians dispute. Could carry over to the printed miniatures.
 
 ## Hosting (2026-12-30)
-- JT is leaning towards GitHub for the code and later the public page (GitHub Pages). Not set up yet;
-  JT said later. Code lives in /mnt/project-files/duel until then.
+- Code: https://github.com/pdxpuck/blue-max (private). JT is leaning towards GitHub Pages for the public
+  page later. Not set up yet.
 - Keep the reference PDFs, screenshots and BGG files out of any public repository: they are other people's work.
 - Rights to the Blue Max name and game data are unchecked. Look into them before a wide release.
 
@@ -70,8 +70,8 @@ Done
 Next
 - [x] "Report a problem" button: tester's name, what went wrong, and the full duel. Read one with
       node tools/read-report.js report.txt
-- [ ] Save the code in a private GitHub repository named blue-max (game, tests, notes; no reference files).
-      JT approved it on 2026-12-30. Waiting for JT to create the empty repository on GitHub.
+- [x] Save the code in a private GitHub repository named blue-max (game, tests, notes; no reference files).
+      Done 2026-12-30: https://github.com/pdxpuck/blue-max
 - [ ] Offered, JT hasn't answered: story-style wording for each turn's hits, with the numbers in small print.
 
 Then
