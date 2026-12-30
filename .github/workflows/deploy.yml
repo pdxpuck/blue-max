@@ -32,7 +32,7 @@ jobs:
       - name: Collect the game files
         run: |
           mkdir dist
-          cp index.html planes.js engine.js ai.js report.js store.js ui.js dist/
+          cp index.html planes.js engine.js ai.js scenarios.js report.js store.js ui.js dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

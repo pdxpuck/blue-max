@@ -34,6 +34,13 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Combat tables and interface notes are in the project's files
   (combat-tables.md, interface-notes.md). The source code is on GitHub.
 
+## Scenarios (2026-12-30)
+- scenarios.js holds 12 scenarios in our own words. JT chose this over copying the YouPlayIt library into a public repository.
+- Each has a date, a story, planes, and optional starting hexes, pilot levels and map size. Real events are in "past" and were checked against sources.
+- won is the Allied win rate in test fights. After changing the AI or a scenario, run node tools/balance.js and update it.
+- A setup carries scenario: its id, or null for a fight the player built. Records and campaigns can use that id, so don't change ids.
+- Not done yet: goals other than shooting down the other side, choosing your own starting hex, real aces in the pilot seats.
+
 ## Stretch goal
 - A miniatures version for board game nights, once the computer game's
   details are worked out. 3D print the planes, and maybe the chits and

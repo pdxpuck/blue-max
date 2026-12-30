@@ -71,6 +71,13 @@ dialog::backdrop{background:#000a}
 #form{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
 #form>div{display:grid;gap:12px;align-content:start}#form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}#form select{width:100%}
 .unit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 44px;gap:8px;align-items:end}.unit label:only-child{grid-column:1/-1}.unit select{padding:0 6px}.unit button{padding:0;font-size:20px}
+#setup{padding-bottom:0}#setup .go{position:sticky;bottom:0;background:var(--panel);padding:12px 0 16px}
+#kind{display:flex;gap:6px;margin-top:14px}#kind button{flex:1}#kind [aria-pressed=true]{background:var(--ink);color:#1b1e1a}#form[hidden],#scenes[hidden]{display:none!important}
+#scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:8px;margin:14px 0}
+.scene{text-align:start;padding:8px 12px;line-height:1.25}.scene small{display:block;font-weight:500;font-size:14px;color:var(--dim)}.scene[aria-pressed=true]{background:var(--ink);color:#1b1e1a}.scene[aria-pressed=true] small{color:#55584c}
+.brief{grid-column:1/-1;background:var(--raise);border-radius:6px;padding:12px 14px}.brief p{margin:0 0 10px}.brief .past{color:var(--dim);font-size:15px}.brief .odds{margin:10px 0 0}
+.brief .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.brief label{display:grid;gap:4px;font-size:14px;color:var(--dim)}.brief select{width:100%;background:var(--panel)}
+@media(max-width:560px){#scenes{grid-template-columns:minmax(0,1fr)}}
 .team h3{font-size:19px}#sizes{grid-column:1/-1;display:flex!important;flex-wrap:wrap;gap:6px!important}#sizes button{flex:1 1 92px;padding:0 6px;font-size:15px}#sizes [aria-pressed=true]{background:var(--ink);color:#1b1e1a}
 #standings table{width:100%;border-collapse:collapse;margin-top:6px;font-size:15px}#standings th{color:var(--dim);font-weight:500;text-align:start}#standings td,#standings th{padding:1px 8px 1px 0}#standings :is(td,th):nth-child(n+3){text-align:end;padding-inline-end:0;width:54px}
 #standings button{min-height:34px;padding:0 0 0 9px;background:none;border:0;border-inline-start:4px solid;border-radius:0;text-align:start}#standings button:disabled{opacity:1}#standings small{color:var(--dim);margin-inline-start:8px;font-size:13.5px}
@@ -131,6 +138,8 @@ dialog::backdrop{background:#000a}
 </main>
 <dialog id="setup" aria-labelledby="setupT">
   <h2 id="setupT">New fight</h2>
+  <div id="kind" role="group" aria-label="Kind of fight"><button data-kind="scenario">Scenarios</button><button data-kind="own">Build your own</button></div>
+  <div id="scenes"></div>
   <div id="form"></div>
   <div class="go"><button id="cancel">Cancel</button><button class="main" id="start">Start the fight</button></div>
 </dialog>
@@ -164,6 +173,7 @@ dialog::backdrop{background:#000a}
 <script src="planes.js"></script>
 <script src="engine.js"></script>
 <script src="ai.js"></script>
+<script src="scenarios.js"></script>
 <script src="report.js"></script>
 <script src="store.js"></script>
 <script src="ui.js"></script>

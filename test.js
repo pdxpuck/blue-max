@@ -69,6 +69,19 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const v = B.viewFor(g, 0); assert(!('rng' in v) && !('engine' in v.planes[1]) && !('jamF' in v.planes[1]) && v.planes[0].engine === 6); assert.equal(B.viewFor({ ...g, rules: 'simplified' }, 0).planes[1].engine, 2);
 }
 
+{ // Scenarios: planes exist, belong to their side, were at the front by then, and start on separate hexes on the map.
+  const Sc = require('./scenarios.js'), months = 'January February March April May June July August September October November December'.split(' '); assert.equal(Sc.LIST.length, 12); assert.equal(new Set(Sc.LIST.map(s => s.id)).size, 12);
+  for (const s of Sc.LIST) {
+    const all = Sc.types(s), [m, y] = s.date.split(' '), when = y + '-' + String(months.indexOf(m) + 1).padStart(2, '0'); assert(months.includes(m) && s.won >= 0 && s.won <= 100, s.id);
+    all.forEach((t, i) => { assert.equal(side(t), i < s.allied.length ? 'allied' : 'central', s.id); assert(B.P[t].since <= when, `${s.id}: ${t} is too early`); });
+    if (s.starts) assert.equal(s.starts.length, all.length);
+    for (let k = 0; k < all.length; k++) {
+      const set = Sc.setup(s, k), g = B.newGame({ ...set, seed: k }); assert.equal(set.planes.filter(p => p.pilot.kind === 'human').length, 1); assert.equal(new Set(g.planes.map(p => p.q + ',' + p.r)).size, all.length);
+      assert(g.planes.every(p => B.onBoard(g.board, p.q, p.r) && B.legal(p).ok.length)); if (s.starts) assert(g.planes.every((p, i) => p.h === s.starts[i][2] && p.r === s.starts[i][1]));
+    }
+  }
+}
+
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
 // Each one is also replayed from its records, and its report has to rebuild it exactly.
 const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));
