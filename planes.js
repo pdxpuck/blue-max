@@ -1,4 +1,4 @@
-// Plane data taken from JT's planes.pdf (YouPlayIt, 30 December 2026). One entry per aircraft.
+// Plane data from the YouPlayIt plane sheets (30 December 2026). One entry per aircraft.
 const PLANES = {
   F2B: { name: 'Bristol F.2B', side: 'allied', since: '1917-04', stab: 'A', engine: 8, wings: 40, fuselage: 28, tail: 6, fuel: 67, fwd: 1, obs: 1,
     moves: '1L0 1R0 1S0 2S1 3S2 4S3 6S1 7S1 8L1 8R1 9L2 9R2 10L1 10R1 12S2 13S2 14L2 14R2 16L2 16R2 18S3 19S3 27S2 31L2 31R2' },

@@ -29,7 +29,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 (leaves out the Lewis gun and campaign rules, some rules modified)
 
 ## Status
-- Duels and team fights are playable: (private link)
+- Duels and team fights are playable: https://pdxpuck.github.io/blue-max/
 - All 19 planes, three AI skill levels, four rule sets.
 - Combat tables and interface notes are in the project's files
   (combat-tables.md, interface-notes.md). The source code is on GitHub.
@@ -50,8 +50,10 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   against sources; mark any colors that historians dispute. Could carry over to the printed miniatures.
 
 ## Hosting (2026-12-30)
-- Code: https://github.com/pdxpuck/blue-max (private). JT is leaning towards GitHub Pages for the public
-  page later. Not set up yet.
+- Code: https://github.com/pdxpuck/blue-max. JT approved making it public on 2026-12-30.
+- A push to main tests the game and puts it on https://pdxpuck.github.io/blue-max/
+  (.github/workflows/deploy.yml). Only the game files go on the site.
+- This file is public too, so leave out anything personal.
 - Keep the reference PDFs, screenshots and BGG files out of any public repository: they are other people's work.
 - Rights to the Blue Max name and game data are unchecked. Look into them before a wide release.
 
@@ -109,12 +111,12 @@ Next, in JT's order (2026-12-30): rules, scenarios, campaigns, aces
 Also
 - [x] "Report a problem" button: tester's name, what went wrong, and the full duel. Read one with
       node tools/read-report.js report.txt
-- [x] Save the code in a private GitHub repository named blue-max (game, tests, notes; no reference files).
+- [x] Save the code in a GitHub repository named blue-max (game, tests, notes; no reference files).
       Done 2026-12-30: https://github.com/pdxpuck/blue-max
 - [ ] Offered, JT hasn't answered: story-style wording for each turn's hits, with the numbers in small print.
 
 Any time
-- [ ] Open the game to testers with GitHub Pages. Look into rights to the name and game data first.
+- [ ] Open the game to testers with GitHub Pages. Look into rights to the name and game data before a wide release.
 
 Later
 - [ ] User accounts, built together with games between several people.

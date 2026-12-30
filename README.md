@@ -1,10 +1,10 @@
 # Blue Max duel
 
 A browser dogfight game on a flat hex map: a duel against an AI pilot, or a team fight with AI wingmen, with 19 First World War planes.
-The rules follow the version played on the YouPlayIt website. The artwork and code are our own.
+The artwork and code are our own.
 
 ## Play
-Open `index.html` in a browser. There is nothing to install or build.
+Play it at https://pdxpuck.github.io/blue-max/, or open `index.html` in a browser. There is nothing to install or build.
 
 ## Files
 - `index.html`: page and styles
@@ -21,3 +21,8 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 ## Read a problem report
 Save the report as a text file, then run `node tools/read-report.js report.txt`.
+
+## Credits
+This is an unofficial fan project. It is based on the board game Blue Max, designed by Phil Hall and published by GDW,
+and follows the rules, plane data and combat tables of the online version at [YouPlayIt](https://www.youplayit.net/).
+It isn't affiliated with or endorsed by either of them. The game's name and data belong to their owners.

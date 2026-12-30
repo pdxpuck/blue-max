@@ -6,7 +6,7 @@ const crew = (types, s, level = 'veteran') => types.map((type, i) => ({ type, si
 let made = 0;
 const at = (type, q, r, h, x = {}) => { const g = B.newGame({ planes: crew([type], 'allied') }), seat = made++; return { ...g.planes[0], seat, side: seat % 2 ? 'central' : 'allied', q, r, h, speed: 1, last: '2S1', ...x }; };
 const val = (...a) => B.shot(...a).value;
-// Three shots copied from the YouPlayIt turn log in JT's screenshot.
+// Three shots taken from a YouPlayIt turn log.
 assert.equal(val(at('HAL', 0, 0, 0), at('SE5', -3, 0, 1), 'obs', 'M'), -3);
 assert.equal(val(at('HAL', 0, 0, 0), at('SE5', -1, 1, 1), 'obs', 'M'), 5);
 assert.equal(val(at('AL5', 0, 0, 0), at('SE5', 2, 0, 0, { last: '1S0' }), 'fwd', 'M'), 6);
