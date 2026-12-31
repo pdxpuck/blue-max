@@ -60,6 +60,10 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - From JT: the campaign keeps one roster of pilots for both sides, marking who is available and how likely you are to meet them.
   Now and then a news item reports what happened to a pilot, even in fights you weren't in ("injured in a crash", "was killed").
   So each campaign turn also needs quick made-up results for the fights elsewhere. Those can be simple dice, not full fights.
+- From JT: a leaderboard of the pilots with the most kills, across both sides, and a simple roster for each side.
+  The roster shows kills and status (flying, hospital, prisoner, killed). Both read from the same pilot list as the news.
+- Suggested, not confirmed by JT: medals at victory milestones, such as the Pour le Merite (the Blue Max) for German pilots.
+  The number of victories needed rose during the war, so check dates and thresholds against sources first.
 - Open question for JT: do real pilots' fates follow history, or are they left to chance?
 - Aces come after campaigns, so a roster entry must fit both kinds of pilot from the start: id, name, side, service, planes flown,
   skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
