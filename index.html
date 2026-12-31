@@ -62,7 +62,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .B,.R{font-weight:700}.B{color:var(--blue)}.R{color:#ff8a76}
 .veil{color:var(--dim);font-style:italic}
 .secret{margin:10px 0 0;color:var(--dim);font-size:14.5px}
-#tip{position:fixed;z-index:9;max-width:290px;background:var(--ink);color:#1b1e1a;padding:8px 11px;border-radius:6px;font-size:14.5px;line-height:1.35;pointer-events:none;box-shadow:0 4px 14px #0008}#tip[hidden]{display:none}#tip b{display:block;font-size:16px}#tip div{display:flex;justify-content:space-between;gap:14px}
+#tip{position:fixed;z-index:9;max-width:290px;background:var(--ink);color:#1b1e1a;padding:8px 11px;border-radius:6px;font-size:14.5px;line-height:1.35;pointer-events:none;box-shadow:0 4px 14px #0008}#tip[hidden]{display:none}#tip b{display:block;font-size:16px}#tip div{display:flex;justify-content:space-between;gap:14px}#tip div span:last-child{text-align:end;font-weight:600}#tip p{margin:4px 0 0;font-weight:600}#tip hr{border:0;border-top:1px solid #b4b5a4;margin:7px 0}
 .mv:not([aria-disabled=true]):hover{border-color:var(--ink);background:#4a5245}.mv[aria-pressed=true]:hover{background:var(--ink)}
 #commit:hover:not(:disabled){background:#f0634d}
 dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(720px,calc(100vw - 24px));max-height:86vh}
@@ -153,6 +153,7 @@ dialog::backdrop{background:#000a}
   <h2 id="helpT">How to play</h2>
   <ul>
     <li>All planes move at the same time. The others choose without seeing your move, unless an enemy is tailing you.</li>
+    <li>Point at a plane, a gun range, a camera mark or a map edge to see what it means. On a phone, tap it.</li>
     <li>Pick a maneuver to preview it on the map, then commit. Double-click a maneuver to commit it at once. Faded maneuvers aren't legal this turn. Tap one to see why.</li>
     <li>In a code like 14R2, 14 is the maneuver, R means it ends to the right, and 2 is both its speed and its fuel cost.</li>
     <li>Your speed can change by at most 1 each turn. Restricted maneuvers need plain straight flight (2, 3, 4 or 5) the turn before.</li>

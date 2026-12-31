@@ -25,6 +25,7 @@ const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' an
 const isOpen = () => BM.open(S.game);
 // Whether the player may read this plane's damage: their own always, others only when the rules show it.
 const known = (p) => p.seat === S.seat || isOpen();
+const fwd = (p) => known(p) ? p.fwd : BM.P[p.type].fwd; // a destroyed enemy gun stays a secret
 
 // ---------- Drawing ----------
 const pos = (q, r) => { const [x, y] = BM.xy(q, r); return [PAD + (x + .5) * U, PAD + y * U + V * .67]; };
@@ -87,7 +88,7 @@ function land(b) {
 function layMap() {
   const l = land(S.game.board);
   full = { w: l.W, h: l.H };
-  $('map').innerHTML = `<g>${l.o}</g><g id="marks"></g><g id="over"></g><g id="air"></g><g id="fx"></g>`;
+  $('map').innerHTML = `<g>${l.o}</g><g id="marks"></g><g id="over"></g><g id="air"></g><g id="fx"></g><g id="spot"></g>`;
 }
 
 const COLOR = { me: '#1f5fa8', mate: '#2f7f86', foe: '#a32716' }, GLOW = { me: '#dcecfb', mate: '#d8f0ee', foe: '#fbe3dc' };
@@ -95,7 +96,7 @@ function arcs(p, c) {
   let o = '';
   for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) {
     const t = { q: p.q + q, r: p.r + r, h: p.h }; if (!BM.onBoard(S.game.board, t.q, t.r) || !BM.dist(p, t)) continue;
-    if ((p.fwd && BM.bears(p, t, 'fwd')) || (p.obs && BM.bears(p, t, 'obs'))) o += `<polygon points="${hexPts(...pos(t.q, t.r), R)}" fill="${c}" opacity=".3"/>`;
+    if ((fwd(p) && BM.bears(p, t, 'fwd')) || (p.obs && BM.bears(p, t, 'obs'))) o += `<polygon points="${hexPts(...pos(t.q, t.r), R)}" fill="${c}" opacity=".3"/>`;
   }
   return o;
 }
@@ -472,7 +473,7 @@ function skip() {
   go();
 }
 function play(rec, then) {
-  busy = true; const keep = S.game, h = S.history;
+  busy = true; leaveMap(); const keep = S.game, h = S.history;
   drawChart(); $('commit').textContent = 'Planes are moving'; $('status').textContent = 'Planes are moving'; $('hint').hidden = $('alarm').hidden = true; $('why').textContent = ''; $('report').innerHTML = `<p>${many() ? 'All' : 'Both'} planes are moving.</p>`;
   for (const id of ['first', 'back', 'again', 'fwd', 'live']) $(id).disabled = true;
   animate(rec, () => { busy = false; if (S.game !== keep) return; view = then; draw(); });
@@ -495,7 +496,7 @@ const save = () => Store.save(S);
 let lastPick = { c: '', t: 0 };
 $('zin').onclick = () => zoomBy(.75); $('zout').onclick = () => zoomBy(1.33);
 $('zfit').onclick = () => setMode('fit'); $('zall').onclick = () => setMode('all');
-$('map').addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.18 : .85); }, { passive: false });
+$('map').addEventListener('wheel', (e) => { e.preventDefault(); leaveMap(); zoomBy(e.deltaY > 0 ? 1.18 : .85); }, { passive: false });
 // Hover and keyboard focus: a tip for every control, and a map preview for legal maneuvers.
 const TIP = '[data-c],[data-tip],[data-burst]'; let tipFor = null;
 function showTip(el) {
@@ -524,12 +525,81 @@ document.documentElement.addEventListener('pointerleave', () => { if (tipFor && 
 addEventListener('focusin', (e) => { const el = e.target.matches(':focus-visible') && e.target.closest(TIP); if (el) showTip(el); });
 addEventListener('focusout', hideTip); addEventListener('scroll', hideTip, true); addEventListener('pointerdown', hideTip, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
-let drag = null;
-$('map').addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; $('map').setPointerCapture(e.pointerId); });
+// ---------- Pointing at the map ----------
+// What a hex holds, using only what the player may know. Returns '' for an ordinary hex.
+const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+// Where t lies as seen from a, such as "ahead, to the right".
+function bearing(a, t) {
+  const [x, y] = BM.xy(t.q - a.q, t.r - a.r), [hx, hy] = BM.xy(...BM.DIR[a.h]), w = Math.atan2(hx * y - hy * x, hx * x + hy * y) * 180 / Math.PI, b = Math.abs(w), s = w > 0 ? 'right' : 'left';
+  return b < 10 ? 'straight ahead' : b < 75 ? `ahead, to the ${s}` : b < 105 ? `to the ${s}` : b < 170 ? `behind, to the ${s}` : 'straight behind';
+}
+function planeTip(p, me0, brief) { // brief: several planes share the hex
+  const d = BM.P[p.type], r = rel(p), show = known(p), upto = S.history.slice(0, view === null ? undefined : view + 1);
+  let o = `<b>${r === 'me' ? 'You' : p.pilot.name}</b>${d.name}${r === 'me' ? '' : r === 'mate' ? ', your wingman' : ', enemy'}${p.pilot.level ? ', ' + p.pilot.level : ''}`;
+  if (r !== 'me' && !me0.out) { const n = BM.dist(me0, p); o += row('From you', n ? `${n} hex${n > 1 ? 'es' : ''}, ${bearing(me0, p)}` : 'same hex'); }
+  o += row('Last move', p.last ? `${p.last}, speed ${p.speed}` : 'none yet');
+  if (show && brief) o += row('Boxes left', ['engine', 'wings', 'fuselage', 'tail'].map(k => `${k} ${p[k]}`).join(', '));
+  else if (show) {
+    for (const [k, n] of [['engine', 'Engine'], ['wings', 'Wings'], ['fuselage', 'Fuselage'], ['tail', 'Tail']]) o += row(n, `${p[k]} of ${d[k]}`);
+    o += row('Fuel', `${p.fuel} of ${p.maxFuel}`);
+  } else {
+    let light = 0, heavy = 0; for (const t of upto) for (const l of t.log) if (l.shot && l.shot.target === p.seat && !l.shot.late) { light += l.shot.blue; heavy += l.shot.red; }
+    o += row('Hits taken', light + heavy ? [light && `${light} light`, heavy && `${heavy} heavy`].filter(Boolean).join(', ') : 'none') + (brief ? '' : row('Damage and fuel', 'hidden'));
+  }
+  if (!brief) o += row(show ? 'Guns' : 'Guns when new', `${fwd(p)}${d.obs ? p.obs ? ' and observer' : ', observer out' : ''}`) + row('Points', `${p.score}${p.kills ? `, ${p.kills} kill${p.kills > 1 ? 's' : ''}` : ''}`);
+  const now = [p.fire && 'On fire.', p.smoke && 'Smoking.', p.spin && 'Spinning.', show && p.jamF && 'Guns jammed.', show && BM.gliding(p) && 'Gliding.'];
+  if (r === 'foe' && view === null && !S.game.over && !me0.out) now.push(BM.canTail(S.game.rules, me0, p) && 'You are in position to tail it.', BM.canTail(S.game.rules, p, me0) && 'It is in position to tail you.');
+  const g = S.game.goal; if (g && g.seat === p.seat && !S.game.over) now.push('The goal depends on this plane.');
+  const t = now.filter(Boolean).join(' '); return o + (t ? `<p>${t}</p>` : '');
+}
+function hexTip(q, r) {
+  const ps = view === null ? S.game.planes : S.history[view].after, mine = ps[S.seat], b = S.game.board, out = [];
+  if (!BM.onBoard(b, q, r)) {
+    const c = q + Math.floor(r / 2); if (Math.max(-c, c - b.w + 1, -r, r - b.h + 1) > 2) return '';
+    const e = BM.edge(b, q, r), of = { west: 'allied', east: 'central' }[e], g = S.game.goal, aim = g && !S.game.over && g.kind !== 'hold' && S.game.planes[g.seat].side === of;
+    if (!of) return `<b>The ${e} edge</b>Nobody's way home. A plane that leaves here is out of the fight and loses half its points.`;
+    return `<b>${of === mine.side ? 'Your home edge' : 'The enemy\'s home edge'}</b>${of === mine.side ? g && !S.game.over && g.seat === S.seat && g.kind === 'hold' ? 'If you leave here, you keep your points but lose the goal.' : 'You can leave the fight here and keep your points.' : 'If you leave here, you lose half your points.'}${aim ? ` The ${BM.P[S.game.planes[g.seat].type].name} has to get out this way.` : ''}`;
+  }
+  const here = ps.filter(p => !p.out && p.q === q && p.r === r); here.forEach(p => out.push(planeTip(p, mine, here.length > 1)));
+  const rec = S.history[view === null ? S.history.length - 1 : view];
+  if (rec && !ghost) ps.forEach((p, i) => { if (gone(p) && !rec.before[i].out && p.q === q && p.r === r) out.push(`<b>${who(p)}</b>${ending(p, rec.log.find(l => l.end && l.seat === i) || {}, rec)}`); });
+  const g = goalNow(); if (g && g.spots) g.spots.forEach(([x, y], k) => { if (BM.dist({ q, r }, { q: x, r: y }) <= 1) out.push(`<b>Camera mark</b>${g.got.includes(k) ? 'Already photographed.' : `The ${BM.P[ps[g.seat].type].name} takes the picture by flying through any hex in this circle.`}`); });
+  if (out.length) return out.join('<hr>');
+  const now = view === null && !busy, me1 = ghost && now ? { ...mine, ...ghost } : mine, t = { q, r, h: 0 }, reach = (p) => !p.out && BM.dist(p, t) && ((fwd(p) && BM.bears(p, t, 'fwd')) || (p.obs && BM.bears(p, t, 'obs')));
+  if (ghost && now && ghost.q === q && ghost.r === r) return `<b>Where you will be</b>You end ${S.sel && BM.fly(mine.q, mine.r, mine.h, S.sel).q === q && BM.fly(mine.q, mine.r, mine.h, S.sel).r === r ? S.sel : 'this maneuver'} here.`;
+  if (!$('arcs').checked || S.game.over) return '';
+  if (reach(me1)) { const n = BM.dist(me1, t); return `<b>Your gun range</b>${n} hex${n > 1 ? 'es' : ''} from ${me1 === mine ? 'you' : 'where you end this move'}. Everyone moves before the guns fire, so what counts is who is here afterward.`; }
+  const by = me1 === mine ? ps.filter(p => rel(p) === 'foe' && reach(p)) : [];
+  return by.length ? `<b>Enemy gun range</b>${list(by.map(p => p.pilot.name))} ${by.length > 1 ? 'point their guns' : 'points guns'} here now, but will move before firing.` : '';
+}
+function hexAt(e) {
+  const m = $('map').getScreenCTM(); if (!m) return null; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const r0 = Math.round((p.y - PAD - V * .67) / V); let best = null;
+  for (let r = r0 - 1; r <= r0 + 1; r++) { const q = Math.round((p.x - PAD) / U - .5 - r / 2), [x, y] = pos(q, r), d = Math.hypot(x - p.x, y - p.y); if (!best || d < best.d) best = { q, r, d }; }
+  return best;
+}
+let over = null; // the hex under the pointer, and where the pointer is
+function pointMap(e, force) {
+  const h = busy ? null : hexAt(e), key = h && h.q + ',' + h.r; if (!force && over && over.key === key) { over.e = e; if (!$('tip').hidden) placeTip(e); return; }
+  const html = h ? hexTip(h.q, h.r) : ''; over = { key, e }; const t = $('tip'); tipFor = null;
+  $('spot').innerHTML = html && BM.onBoard(S.game.board, h.q, h.r) ? `<polygon points="${hexPts(...pos(h.q, h.r), R)}" fill="none" stroke="#fffdf0" stroke-width="4"/>` : '';
+  t.hidden = !html; if (html) { t.innerHTML = html; placeTip(e); }
+}
+function placeTip(e) {
+  const t = $('tip'), w = t.offsetWidth, h = t.offsetHeight, x = e.clientX + 22, y = e.clientY + 22;
+  t.style.left = Math.max(8, x + w > innerWidth - 8 ? e.clientX - w - 22 : x) + 'px'; t.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+}
+function leaveMap() { if (!over) return; over = null; $('spot').innerHTML = ''; $('tip').hidden = true; }
+$('map').addEventListener('pointerleave', leaveMap);
+// A tap shows the same information. The next touch anywhere hides it.
+$('map').addEventListener('click', (e) => { if (!panned && e.pointerType && e.pointerType !== 'mouse') pointMap(e, true); });
+addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') leaveMap(); }, true);
+let drag = null, panned = false;
+$('map').addEventListener('pointerdown', (e) => { panned = false; drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; $('map').setPointerCapture(e.pointerId); });
 $('map').addEventListener('pointermove', (e) => {
-  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (mode !== 'hand' && Math.hypot(dx, dy) < 6) return;
-  cancelAnimationFrame(camRaf); if (mode !== 'hand') setMode('hand'); const k = $('map').viewBox.baseVal.width / $('map').clientWidth;
-  setCam({ ...cam, x: cam.x - dx * k, y: cam.y - dy * k }); drag = { x: e.clientX, y: e.clientY };
+  if (!drag) { if (e.pointerType === 'mouse') pointMap(e); return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (mode !== 'hand' && Math.hypot(dx, dy) < 6) return;
+  leaveMap(); cancelAnimationFrame(camRaf); if (mode !== 'hand') setMode('hand'); const k = $('map').viewBox.baseVal.width / $('map').clientWidth;
+  setCam({ ...cam, x: cam.x - dx * k, y: cam.y - dy * k }); if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) panned = true; Object.assign(drag, { x: e.clientX, y: e.clientY });
 });
 for (const t of ['pointerup', 'pointercancel']) $('map').addEventListener(t, () => { drag = null; });
 const mapSize = new ResizeObserver(() => { if (cam) setCam(cam); }); mapSize.observe($('mapbox'));
