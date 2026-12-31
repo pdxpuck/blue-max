@@ -13,18 +13,20 @@ const Report = (() => {
   // Each turn starts where the last one ended, so only the first starting position is kept.
   const slim = ({ draft, ...s }) => ({ ...s, start: s.history.length ? s.history[0].before : null, history: s.history.map(({ before, ...r }) => r) });
   const full = ({ start, ...s }) => { let last = start; return { ...s, history: s.history.map(r => { const t = { ...r, before: last }; last = r.after; return t; }) }; };
-  async function pack(state) {
-    const raw = new TextEncoder().encode(JSON.stringify(slim(state)));
+  async function zip(text) {
+    const raw = new TextEncoder().encode(text);
     if (typeof CompressionStream === 'undefined') return 'BM0:' + to64(raw);
     return 'BM1:' + to64(await bytes(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))));
   }
+  const pack = (state) => zip(JSON.stringify(slim(state)));
   // Takes a whole report, or just its data. Line breaks and spaces added by mail programs don't matter.
-  async function unpack(text) {
+  const unpack = async (text) => full(JSON.parse(await unzip(text)));
+  async function unzip(text) {
     const m = /BM([01]):([A-Za-z0-9+/=\s>]+)/.exec(text); if (!m) throw new Error('No duel data found in this report.');
     let u8 = from64(m[2].replace(/[^A-Za-z0-9+/=]/g, ''));
     if (m[1] === '1') u8 = await bytes(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip')));
-    return full(JSON.parse(new TextDecoder().decode(u8)));
+    return new TextDecoder().decode(u8);
   }
-  return { pack, unpack, slim, full };
+  return { pack, unpack, zip, unzip, slim, full };
 })();
 if (typeof module !== 'undefined') module.exports = Report;

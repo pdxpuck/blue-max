@@ -226,6 +226,15 @@ const J0 = (x) => JSON.parse(JSON.stringify(x));
     let g = B.newGame(set); const h = [], luck = B.dice(flown).next, sum = () => c.roster.reduce((s, e) => s + e.sorties, 0), was = sum(); while (!g.over) { const r = B.resolve(g, A.plan(g, A.tails(g), undefined, luck)); g = r.game; h.push(r.record); }
     const kept = J0(c); assert(C.finish(c, set, g, h)); assert(!C.finish(c, set, g, h)); assert.equal(sum(), was + set.planes.length); assert(c.log.length && c.after.fate); const twin = J0(kept); C.finish(twin, set, g, h); assert.deepStrictEqual(J0(twin), J0(c)); check(c); flown++; if (c.over === 'dead') { C.enlist(c, 'Lt. Next', 'n8'); check(c); }
   }
+  { // Accounts: a kind of save travels as one text, comes back the same, and a full browser keeps what it had. Two lists of battles join up.
+    const St = require('./store.js'), box = new Map(); let room = Infinity; const was = global.localStorage;
+    Object.defineProperty(global, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => box.has(k) ? box.get(k) : null, setItem: (k, v) => { if (String(v).length > room) throw new Error('full'); box.set(k, String(v)); }, removeItem: (k) => box.delete(k) } });
+    const told = []; St.watch((k) => told.push(k)); St.keepCampaign({ day: 3 }); box.set('blue-max-mission', '{"m":1}'); const t = St.bundle('campaign'); assert(!St.blank('campaign', t)); St.wipe('campaign'); assert(St.blank('campaign', St.bundle('campaign')) && !box.size);
+    assert(St.unbundle('campaign', t)); assert.equal(St.bundle('campaign'), t); assert.deepStrictEqual(St.campaign(), { day: 3 }); room = 20; assert(!St.unbundle('campaign', JSON.stringify(['x'.repeat(50), null]))); assert.equal(St.bundle('campaign'), t); room = Infinity;
+    assert(!St.unbundle('campaign', 'junk')); assert.equal(St.bundle('campaign'), t); St.level('ace'); St.level('ace'); St.dropMission(); assert.deepStrictEqual(told, ['campaign', 'fight', 'campaign']); assert(St.blank('fight', St.bundle('fight')));
+    const l = (...ids) => JSON.stringify([JSON.stringify(ids.map(i => ({ id: 'b' + i, at: i })))]); assert.equal(St.join(l(3, 1), l(4, 1, 2)), l(4, 3, 2, 1)); assert(St.blank('battles', l()) && !St.blank('battles', l(1)) && St.blank('battles', '[null]'));
+    St.watch(null); Object.defineProperty(global, 'localStorage', { configurable: true, writable: true, value: was });
+  }
   { // Difficulty: enemies, numbers, rules and crashes follow the level, changing it never deals a new mission, and old campaigns are veteran.
     const L = require('./levels.js'), mk = (level, seed = 5) => C.start({ name: 'Lt. Test', service: 'british', from: '1917-09', squad: 'b56', seed, level }), foes = (x) => { const s = C.setup(x), me = s.planes.find(p => p.pilot.kind === 'human').side; return { n: s.planes.filter(p => p.side !== me).length, s, me }; };
     for (let s = 1; s <= 20; s++) {

@@ -1,6 +1,6 @@
 'use strict';
 // Saves the fight in progress and brings older saves up to date. Everything goes through load() and save(),
-// so a player account on a server can replace this browser storage without touching the rest of the game.
+// so account.js can copy the saves to a player's account and back without the rest of the game knowing.
 const Store = (() => {
   const KEY = 'blue-max-duel', Pack = typeof Report !== 'undefined' ? Report : require('./report.js'), B = typeof BM !== 'undefined' ? BM : require('./engine.js');
   const down = (p) => ['shot', 'exploded', 'pilot'].includes(p.out);
@@ -33,18 +33,32 @@ const Store = (() => {
   // A campaign mission has a place of its own, so it and any other fight in progress never replace each other.
   const MISSION = 'blue-max-mission', CAMPAIGN = 'blue-max-campaign';
   function load(mission) { try { return upgrade(JSON.parse(localStorage.getItem(mission ? MISSION : KEY))); } catch (e) { return null; } }
-  function save(s) { try { localStorage.setItem(s.setup.campaign ? MISSION : KEY, JSON.stringify({ ...Pack.slim(s), draft: s.draft })); } catch (e) {} }
+  function save(s) { try { localStorage.setItem(s.setup.campaign ? MISSION : KEY, JSON.stringify({ ...Pack.slim(s), draft: s.draft })); told(s.setup.campaign ? 'campaign' : 'fight'); } catch (e) {} }
   // The campaign itself. Returns whether it could be saved. null removes the campaign or the mission.
   function campaign() { try { return JSON.parse(localStorage.getItem(CAMPAIGN)); } catch (e) { return null; } }
-  function keepCampaign(c) { try { if (c) localStorage.setItem(CAMPAIGN, JSON.stringify(c)); else localStorage.removeItem(CAMPAIGN); return true; } catch (e) { return false; } }
-  function dropMission() { try { localStorage.removeItem(MISSION); } catch (e) {} }
+  function keepCampaign(c) { try { if (c) localStorage.setItem(CAMPAIGN, JSON.stringify(c)); else localStorage.removeItem(CAMPAIGN); told('campaign'); return true; } catch (e) { return false; } }
+  function dropMission() { try { localStorage.removeItem(MISSION); told('campaign'); } catch (e) {} }
   // The difficulty chosen last. Whoever played before there were levels gets veteran, which is what they were playing. Null for somebody new.
   function level(set) {
-    try { if (set) localStorage.setItem('blue-max-level', set); return localStorage.getItem('blue-max-level') || (localStorage.getItem(KEY) || localStorage.getItem(CAMPAIGN) ? 'veteran' : null); } catch (e) { return set || null; }
+    try { if (set && set !== localStorage.getItem('blue-max-level')) { localStorage.setItem('blue-max-level', set); told('fight'); } return localStorage.getItem('blue-max-level') || (localStorage.getItem(KEY) || localStorage.getItem(CAMPAIGN) ? 'veteran' : null); } catch (e) { return set || null; }
   }
   // Surnames from the last few fights, so the same pilots don't keep turning up.
   function recentNames() { try { const l = JSON.parse(localStorage.getItem(KEY + '-names')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function keepNames(l) { try { localStorage.setItem(KEY + '-names', JSON.stringify(l)); } catch (e) {} }
-  return { load, save, upgrade, campaign, keepCampaign, dropMission, recentNames, keepNames, level };
+  // For accounts: each kind of save as one text. A mission goes with its campaign, so the two always match.
+  const KINDS = { campaign: [CAMPAIGN, MISSION], fight: [KEY, 'blue-max-level'], battles: ['blue-max-battles'] };
+  let tell = null; const told = (kind) => { if (tell) tell(kind); }, watch = (f) => { tell = f; };
+  const bundle = (kind) => JSON.stringify(KINDS[kind].map(k => { try { return localStorage.getItem(k); } catch (e) { return null; } }));
+  // Returns false, with everything as it was, when the browser has no room.
+  function unbundle(kind, text) {
+    const now = JSON.parse(bundle(kind)), put = (l) => KINDS[kind].forEach((k, i) => { if (typeof l[i] === 'string') localStorage.setItem(k, l[i]); else localStorage.removeItem(k); });
+    try { put(JSON.parse(text)); return true; } catch (e) { try { KINDS[kind].forEach(k => localStorage.removeItem(k)); put(now); } catch (x) {} return false; }
+  }
+  const wipe = (kind) => { try { KINDS[kind].forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+  // Nothing in it that a player would miss.
+  function blank(kind, text) { try { const [a] = JSON.parse(text), x = JSON.parse(a); return !x || (kind === 'fight' ? !(x.history && x.history.length) : kind === 'battles' ? !x.length : false); } catch (e) { return true; } }
+  // Two lists of saved battles as one, newest first.
+  function join(a, b) { const l = [a, b].flatMap(t => JSON.parse(JSON.parse(t)[0]) || []); return JSON.stringify([JSON.stringify([...new Map(l.reverse().map(x => [x.id, x])).values()].sort((x, y) => (y.at || 0) - (x.at || 0)))]); }
+  return { watch, told, bundle, unbundle, wipe, blank, join, load, save, upgrade, campaign, keepCampaign, dropMission, recentNames, keepNames, level };
 })();
 if (typeof module !== 'undefined') module.exports = Store;

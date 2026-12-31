@@ -6,7 +6,7 @@ const Battles = (() => {
   const KEY = 'blue-max-battles', MAX = 5;
   const list = () => { try { const l = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(l) ? l.filter(b => b && b.id && b.data) : []; } catch (e) { return []; } };
   // Returns false when the browser has no room or doesn't allow saving.
-  const store = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l)); return true; } catch (e) { return false; } };
+  const store = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l)); St.told('battles'); return true; } catch (e) { return false; } };
   const get = (id) => list().find(b => b.id === id) || null;
   const remove = (id) => store(list().filter(b => b.id !== id));
   const rename = (id, title) => store(list().map(b => b.id === id ? { ...b, title: words(title, 60) || b.title } : b));
@@ -15,7 +15,7 @@ const Battles = (() => {
   const strip = (s) => ({ v: 2, seat: s.seat, setup: { scenario: s.setup.scenario === undefined ? null : s.setup.scenario, rules: s.setup.rules, fuel: s.setup.fuel, place: s.setup.place || 'exact' }, game: s.game, history: s.history });
   const pack = (s, x) => Pack.pack({ ...strip(s), title: x.title, by: x.by || '', at: x.at });
   async function add(s, x, replace) {
-    const l = list().filter(b => b.id !== replace); if (l.length >= MAX) return null;
+    const l = list().filter(b => b.id !== replace); if (l.length >= MAX && !replace) return null; // two devices together can hold more than MAX
     const b = { id: Math.random().toString(36).slice(2, 10), title: words(x.title, 60), by: words(x.by || '', 40), at: x.at, about: words(x.about, 200), data: await pack(s, x) };
     return store([b, ...l]) ? b : null;
   }

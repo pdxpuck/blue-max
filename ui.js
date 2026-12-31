@@ -683,7 +683,7 @@ $('btList').addEventListener('click', async (e) => {
   if (go === 'replace') return keepIn(waiting, id);
   if (go === 'watch') { $('battles').close(); return openBattle('saved-' + id); }
   if (go === 'delete') { if (sure !== id) { sure = id; return again('delete'); } Battles.remove(id); sure = null; if (S && S.kept === id) { S.kept = null; save(); if (!busy && !$('fight').hidden) draw(); } say('Deleted.'); return drawBattles(); }
-  if (go === 'share') { let by = ''; try { by = localStorage.getItem('blue-max-tester') || ''; } catch (e) {} const x = Battles.get(id); sharing = sharing && sharing.id === id ? null : { ...x, by: x.by || by }; return again('share'); }
+  if (go === 'share') { let by = ''; try { by = localStorage.getItem('blue-max-tester') || ''; } catch (e) {} by = by || Account.name || ''; const x = Battles.get(id); sharing = sharing && sharing.id === id ? null : { ...x, by: x.by || by }; return again('share'); }
   try {
     const x = await shared();
     if (go === 'link') { const url = location.href.split('#')[0] + '#battle=' + Battles.toLink(x.data); await navigator.clipboard.writeText(url); say('Link copied.'); }
@@ -1043,7 +1043,7 @@ function drawHq() {
   // A finished mission is counted here, once, however the player got back.
   if (flight && f.game.over) { Campaign.finish(war, f.setup, f.game, f.history); Store.dropMission(); keepWar(); flight = false; } else if (f && !flight) Store.dropMission();
   if (!war && !fresh) fresh = newPilot(); if (fresh && fresh.again && (!war || war.over !== 'dead')) fresh = war ? null : newPilot();
-  $('hqBody').innerHTML = fresh ? HQ.form(fresh, RULES, picture, fresh.again ? war : null) + (war ? '<p class="quit"><button data-hq="cancel">Back to my campaign</button></p>' : '') : HQ.page(war, { inFlight: flight, picture, tab, all: everyone });
+  $('hqBody').innerHTML = fresh ? HQ.form(fresh, RULES, picture, fresh.again ? war : null) + (war ? '<p class="quit"><button data-hq="cancel">Back to my campaign</button></p>' : '') : HQ.page(war, { inFlight: flight, picture, tab, all: everyone }) + cloudLine();
 }
 const NEWBIE = { british: 'Lt. Newcomer', american: 'Lt. Newcomer', french: 'S/Lt. Newcomer', german: 'Ltn. Newcomer' };
 const newPilot = (again) => { const f = { name: NEWBIE.british, service: 'british', from: '1917-01', squad: '', rules: 'advanced', level: Store.level() || 'cadet', again: !!again }; if (again) { f.level = war.level; f.service = Campaign.me(war).service; f.rules = war.rules; f.squad = Campaign.me(war).squad; } return fit(f); };
@@ -1058,7 +1058,7 @@ $('hq').addEventListener('change', (e) => { if (e.target.id === 'level') { Campa
 $('hq').addEventListener('click', (e) => {
   const b = e.target.closest('[data-hq],[data-tab]'); if (!b) return; const k = b.dataset.hq;
   if (b.dataset.tab) { tab = b.dataset.tab; everyone = false; drawHq(); return $('hqBody').querySelector(`[data-tab="${tab}"]`).focus({ preventScroll: true }); }
-  if (k === 'home') return open('home'); if (k === 'all') { everyone = !everyone; return drawHq(); }
+  if (k === 'home') return open('home'); if (k === 'account') return openAccount(); if (k === 'all') { everyone = !everyone; return drawHq(); }
   if (k === 'fly') { const f = Store.load(true); if (f) return open('mission'); const s = Campaign.setup(war, war.rules); s.campaign.war = war.key; return begin(s); }
   if (k === 'fresh') { // a running campaign asks first
     if (war && !war.over && asking !== 'fresh') { asking = 'fresh'; b.textContent = 'This ends your campaign for good. Sure?'; return; } fresh = newPilot(); }
@@ -1100,7 +1100,7 @@ Browser: ${navigator.userAgent}, window ${innerWidth}x${innerHeight}${oops.lengt
 Duel data, please keep this part:\n${packed}\n`;
 }
 $('bugBtn').onclick = async () => {
-  const d = S.draft || {}; let name = d.name || ''; try { name = name || localStorage.getItem('blue-max-tester') || ''; } catch (e) {}
+  const d = S.draft || {}; let name = d.name || ''; try { name = name || localStorage.getItem('blue-max-tester') || ''; } catch (e) {} name = name || Account.name || '';
   S.draft = { name, text: d.text || '' }; $('bugName').value = name; $('bugText').value = S.draft.text; $('bugSaid').textContent = ''; $('bugCopy').disabled = true;
   $('bug').showModal(); packed = await Report.pack(S); writeReport(); $('bugCopy').disabled = false;
 };
@@ -1124,10 +1124,63 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); const p = me(), r = p.r + d[1], c = p.q + Math.floor(p.r / 2) + d[0]; moveStart(c - Math.floor(r / 2), r);
 });
 
+// ---------- Accounts ----------
+// The sign-in button, the account window, and what happens on screen when saves arrive from another device.
+const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const SAYS = { saved: 'Everything is saved to your account.', saving: 'Saving to your account.', offline: 'Your account can\'t be reached right now. Your saves are safe on this device and go online by themselves when it\'s back.', expired: 'You have been signed out. Sign in again to keep saving online. Your saves are still on this device.',
+  old: 'Your account has a save from a newer version of the game. Reload this page to get that version.', full: 'This browser has no room for the saves in your account. Delete a saved battle to make room.', undecided: 'This device and your account hold two different campaigns. Choose which one to keep.' };
+let acView = '', sureOut = false, asked1 = false; const esc = (t) => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), shown = () => Account.on && (Online.open || !!Account.user || Account.state !== 'guest' || location.hash === '#account' || asked1);
+function drawWho() {
+  if (location.hash === '#account') asked1 = true; const b = $('who'), st = Account.state, bad = ['expired', 'old', 'full', 'undecided'].includes(st); b.hidden = !shown();
+  b.className = bad ? 'warn' : ''; b.textContent = st === 'expired' ? 'Sign in again' : Account.user ? Account.name || 'Choose a name' : 'Sign in'; const c = $('hqBody').querySelector('.cloud'); if (c) c.outerHTML = cloudLine();
+  if ($('account').open && acView === 'you') $('acState').textContent = SAYS[st] || '';
+}
+const cloudLine = () => !shown() ? '' : `<p class="cloud">${Account.user || Account.state === 'expired' ? SAYS[Account.state] || '' : 'This campaign is saved on this device only.'}${Account.state === 'undecided' ? '<button data-hq="account">Choose</button>' : Account.user ? '' : '<button data-hq="account">Sign in</button>'}</p>`;
+function openAccount(v) {
+  acView = v || (!Account.user ? 'in' : Account.name ? 'you' : 'name'); if (Account.state === 'undecided' && !v) return Account.sync(); sureOut = false; $('acSaid').textContent = '';
+  const go = (t) => { $('acGo').innerHTML = t; };
+  if (acView === 'in') { $('acT').textContent = Account.state === 'expired' ? 'Sign in again' : 'Play on any device'; $('acBody').innerHTML = `<p>Sign in and your campaign, your fight in progress and your saved battles follow you to any phone, tablet or computer. What you have on this device comes along.</p><button id="google">${G}Continue with Google</button><small>We get your name, email address and profile picture from Google, never your mail or files. Other players only ever see the name you choose here. You don't need an account to play.</small>`; go('<button data-ac="close">Not now</button>'); }
+  else if (acView === 'name') { $('acT').textContent = Account.name ? 'Change your name' : 'Choose your name'; $('acBody').innerHTML = `<p>This is what other players will call you. It isn't your email address or your Google name, and you can change it later.</p><label>Your name in the game<input id="acName" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(Account.name || '')}"></label><small>3 to 20 letters and numbers. Spaces, dots, hyphens and apostrophes are fine too.</small>`; go('<button data-ac="close">Later</button><button data-ac="name" class="main">Use this name</button>'); }
+  else { $('acT').textContent = Account.name; $('acBody').innerHTML = `<p id="acState">${SAYS[Account.state] || ''}</p><p><button data-ac="rename">Change your name</button></p><p>You stay signed in on this device until you sign out.</p>`; go('<button class="plain" data-ac="remove">Delete my account</button><button data-ac="out">Sign out</button><button class="main" data-ac="close">Close</button>'); }
+  if (!$('account').open) $('account').showModal(); if (acView === 'name') $('acName').focus();
+}
+$('who').onclick = () => openAccount(); $('account').addEventListener('close', () => { if (location.hash === '#account') history.replaceState(null, '', location.pathname + location.search); });
+const home0 = () => { S = null; location.replace(location.pathname); };
+$('account').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'acName') { e.preventDefault(); $('acGo').querySelector('.main').click(); } });
+$('account').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return; const go = b.id === 'google' ? 'google' : b.dataset.ac, say = (t) => { $('acSaid').textContent = t; }, lost = 'That didn\'t work. Check your connection and try again.';
+  if (go === 'close') return $('account').close(); if (go === 'rename') return openAccount('name'); b.disabled = true; say('');
+  try {
+    if (go === 'google') { say('Opening Google.'); await Account.signIn(); return; }
+    if (go === 'name') { const r = await Account.choose($('acName').value); if (r === 'ok') { $('account').close(); return; } say(r === 'taken' ? 'Somebody already has that name. Try another.' : /@/.test($('acName').value) ? 'Please don\'t use an email address. Pick a name other players may see.' : 'That name won\'t work. Use 3 to 20 letters and numbers, starting with one.'); $('acName').focus(); }
+    if (go === 'out') { say('Saving first.'); if (await Account.signOut(sureOut)) return home0(); sureOut = true; b.textContent = 'Sign out anyway'; say('Some of your latest turns are not in your account yet. If you sign out now, they are lost.'); }
+    if (go === 'remove') { if (acView !== 'you!') { acView = 'you!'; b.textContent = 'Yes, delete everything'; say('This deletes your account, your name, your campaign, your fight in progress and your saved battles, here and online. It can\'t be undone.'); } else { await Account.remove(); return home0(); } }
+  } catch (err) { say(lost); }
+  b.disabled = false;
+});
+// Two campaigns went different ways. The player sees both and picks. Closing the window leaves both as they are.
+function chooseCampaign(text, o) {
+  const tell = (t) => { try { const l = JSON.parse(t), c = Campaign.upgrade(JSON.parse(l[0])); if (!c) return 'No campaign'; const e = Campaign.me(c); return `${esc(e.name)}<small>${c.over ? 'War over' : Campaign.say(c.mission ? c.mission.day : c.day)}. ${e.sorties} mission${e.sorties === 1 ? '' : 's'} flown, ${e.kills} ${e.kills === 1 ? 'victory' : 'victories'}.</small>`; } catch (err) { return 'A campaign'; } };
+  $('two').innerHTML = `<button data-keep="here"><small>On this device</small>${tell(text)}</button><button data-keep="account"><small>In your account, from your ${esc(o.device || 'other device')}, ${new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</small>${tell(o.text)}</button>`;
+  return new Promise((done) => { const d = $('clash'); d.returnValue = ''; $('account').close(); d.showModal(); d.addEventListener('close', () => done(['here', 'account'].includes(d.returnValue) ? d.returnValue : null), { once: true }); });
+}
+$('two').addEventListener('click', (e) => { const b = e.target.closest('[data-keep]'); if (b) $('clash').close(b.dataset.keep); }); $('clLater').onclick = () => $('clash').close('');
+// A save arrived from the account. Whatever is on screen from the old one is drawn again from the new one.
+function arrived(slot) {
+  const mine = S && !side0(), mission = mine && !!S.setup.campaign; if (slot === 'fight') pickS.level = Store.level() || 'cadet'; if (slot === 'battles') { if ($('battles').open && !waiting) drawBattles(); return; }
+  if (slot === 'campaign') fresh = null; const open1 = !$('fight').hidden && mine;
+  if (mine && mission === (slot === 'campaign')) { cancelAnimationFrame(raf); busy = rolling = false; view = null; ghost = null; S = null; laid = false; if (slot === 'fight' || !open1) resume(Store.load()); }
+  if (!S && location.hash !== '#mission') resume(Store.load()); if (open1 || !$('home').hidden || !$('hq').hidden) route();
+}
+function startAccount() {
+  Account.start({ change: drawWho, pulled: arrived, choose: chooseCampaign, failed: (no) => { asked1 = true; drawWho(); openAccount('in'); $('acSaid').textContent = no ? 'You didn\'t finish signing in. Nothing has changed.' : 'Signing in didn\'t work. Please try again.'; }, arrived: async () => { const ok = await Account.sync(); drawWho(); if (ok && !Account.name) openAccount('name'); } });
+  drawWho(); if (Account.on && location.hash === '#account') openAccount();
+}
+
 function start(data) {
   let old = null; try { old = Store.upgrade(data); } catch (e) {} old = old || Store.load();
   resume(old);
-  route();
+  route(); startAccount();
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S ? { ...Report.slim(S), draft: S.draft } : null);

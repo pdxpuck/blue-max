@@ -135,12 +135,22 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Upright tablets: map, Commit and nearly the whole chart on one screen. Sideways tablets use the desktop layout.
 - Checked by touch in emulated iPhone, small phone and iPad sizes in Chromium. Not yet on a real iPhone, where Safari can differ.
 
-### Accounts (planned, not started; what JT has said by 2026-12-31)
-- No campaign backup file: JT turned it down. Campaigns and saved battles go in the database once accounts exist, so they follow the player between devices.
-- Supabase, which JT already uses. Order suggested to JT: accounts first, then the move to the new address, because signing in would carry saves across.
-- JT's requirements: players choose their own account name, an email address is never used or shown as the name, and staying signed in takes no effort.
-- Suggested to JT: ask for the name once at first sign-in, unique, changeable later, refuse anything that looks like an email address, never show the real name or email to other players, stay signed in on each device until signing out.
-- Sign-in methods discussed: guest play without an account (its campaign moves into the account on signing in), Google first, an emailed code as the second choice, Discord possible. Skip passwords, Apple and Facebook. The same email through two methods is one player.
+### Accounts (built 2026-12-31 on the branch `accounts`, not live until JT's Supabase and Google settings exist)
+- JT's requirements: players choose their own account name, an email address is never used or shown as the name, staying signed in takes no effort. JT turned down a campaign backup file.
+- online/setup.sql is the whole database: `players` (id and chosen name, nothing else) and `saves` (campaign with its mission, fight with the last difficulty, battles). JT pastes it into the SQL Editor; it can be run again.
+  Row rules let a signed-in player reach only their own rows, guests reach nothing. The game only calls my_account, get_save, put_save, choose_name and delete_my_account.
+- Names: 3 to 20 letters and digits with spaces, dots, hyphens, underscores and apostrophes; unique whatever the capitals and spacing; no @ and nothing ending like a web address.
+- The game always plays from the device's own saves, so it works offline. account.js sends changes 2.5 seconds after the last one, and looks for newer saves at start, on returning to the page and when the connection returns.
+  Every save has a number, so a device never overwrites a save it hasn't seen. If both sides changed: battles are joined, for a single fight the latest wins, and for a campaign the player chooses.
+- Signing out takes the saves off the device, after a warning if something isn't online yet. If a session is lost and somebody else signs in, the first player's saves are put aside until they return.
+- online.js holds the address and the public key. Empty: no accounts at all. `open: false`: only a page opened with #account shows the button, for trying it on the live site first.
+- A whole war packs to about 13 KB, so the free plan (500 MB) holds thousands of players. Free projects pause after a week without use; the game then keeps saving on the device.
+- auth-lib.js is Supabase's own sign-in code, made by tools/vendor.js. It adds about 33 KB to the download.
+- Tests: `node online/test.js` attacks the rules through real PostgreSQL, PostgREST and Supabase's sign-in server, with online/fake.js in place of Google. online/stack.sh shows how these were started (paths are from the test machine).
+  Turning the row rules off makes it fail, so it does test them. A browser run with two devices covered signing in, carrying on a mission, offline play, clashes, two people on one device, signing out and deleting.
+- Not tested: JT's real project and Google's own pages.
+- Setting up: Google stays in Testing at first, where only listed test users can sign in (up to 100). Opening it to everybody needs a home page and a privacy policy page on Google's form. Google shows the game's name only after checking the brand, which needs JT's own domain.
+- Later: an emailed code as a second way to sign in, Discord possible. Skip passwords, Apple and Facebook. Google sign-in doesn't work inside some apps' built-in browsers.
 
 ### Difficulty levels (agreed with JT, built 2026-12-31, v1.4.0)
 - Cadet, Veteran and Ace, in levels.js. A level changes the opposition, not how planes fly or the dice. The one exception is instant kills, off on Cadet.
