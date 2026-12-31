@@ -99,6 +99,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 dialog::backdrop{background:#000a}
 #rulesNow{color:var(--dim);font-size:15px;align-self:center}
 #aimText{margin:10px 0}#aimText h3{margin-top:14px;font-size:19px}#aimText p{margin:4px 0 10px}#aimText .past{color:var(--dim);font-size:15px}
+@media(max-width:1500px){header{column-gap:9px}header button{padding-inline:11px}header .more{display:none}#fight header h1{font-size:27px}}
 @media(max-width:480px){.more{display:none}#rulesNow{flex-basis:100%}header{gap:8px}header h1{flex:1 1 auto}header button{padding-inline:9px;font-size:15px}}
 #form{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
 #form>div{display:grid;gap:12px;align-content:start}#form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}#form select{width:100%}
@@ -213,7 +214,7 @@ dialog::backdrop{background:#000a}
 <dialog id="help" aria-labelledby="helpT">
   <h2 id="helpT">How to play</h2>
   <ul>
-    <li>All planes move at the same time. The others choose without seeing your move, unless an enemy is tailing you.</li>
+    <li>All planes move at the same time. The others choose without seeing your move, unless they are tailing you.</li>
     <li>Point at a plane, a gun range, a camera mark or a map edge to see what it means. On a phone, tap it.</li>
     <li>Some fights let you choose where you start. Pick a hex, turn your plane, then start. The others choose without seeing you.</li>
     <li>Pick a maneuver to preview it on the map, then commit. Double-click a maneuver to commit it at once. Faded maneuvers aren't legal this turn. Tap one to see why.</li>
@@ -222,7 +223,8 @@ dialog::backdrop{background:#000a}
     <li>There is no fire button. Guns fire by themselves after both planes move, at a target straight ahead within 3 hexes. The shaded hexes show where yours will point. Closer is far deadlier. Two-seaters also have a rear gunner.</li>
     <li>If several enemies are in your sights, your guns pick the one they can hit hardest. A plane exactly in the way, friend or enemy, blocks the shot. Planes can share a hex and never collide.</li>
     <li>Long bursts hit harder but jam on a 5 or 6. Fly straight to clear a jam.</li>
-    <li>Get behind the enemy within 3 hexes and you tail it: you see whether its next move goes left, straight or right, and shoot better. If you could tail more than one plane, you choose which.</li>
+    <li>Get behind the enemy within 3 hexes and you tail it: you see whether its next move goes left, straight or right, and shoot better. If you could tail more than one enemy, you choose which.</li>
+    <li>It works with friends too: you see which way every wingman you are behind goes next, and wingmen behind you see which way you go. A wingman in your hex facing the same way flies in formation and usually follows your move.</li>
     <li>Lose all your wings, fuselage or tail and you're shot down. Lose your engine or fuel and you can only glide.</li>
     <li>Allied planes go home over the west edge, Central planes over the east. Any other edge halves your score.</li>
     <li>Some scenarios have a goal, shown under the map. The goal then decides who wins, and the fight ends as soon as it is met or lost.</li>

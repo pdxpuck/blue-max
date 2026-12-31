@@ -79,6 +79,24 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   }
   assert(far > 100 && away / far < 0.1, `${away} of ${far} times pointed away from the fight`);
 }
+{ // Wingmen: you read friends you are behind, a leader's wingman sees the whole move, and nobody ever waits in a circle.
+  const Sc = require('./scenarios.js'), pl = (type, side, q, r, h, kind = 'ai', level = 'veteran') => ({ type, side, q, r, h, pilot: { kind, name: type + q + r, level, style: 'balanced' } });
+  const make = (l, rules = 'advanced') => { const g = B.newGame({ rules, seed: 3, planes: l }); l.forEach((p, i) => Object.assign(g.planes[i], { q: p.q, r: p.r, h: p.h, speed: 2, last: '3S2' })); return g; };
+  const line = [pl('SE5', 'allied', 5, 5, 0, 'human'), pl('SE5', 'allied', 3, 5, 0), pl('SE5', 'allied', 7, 5, 0), pl('AL5', 'central', 14, 5, 3)], g = make(line), none = g.planes.map(() => null), k = AI0(g);
+  function AI0(x) { return A.links(x, x.planes.map(() => null)); }
+  assert.deepStrictEqual([k.see[0], k.see[1], k.see[2], k.see[3]], [[2], [0], [], []]); assert(!B.canTail('advanced', g.planes[0], g.planes[2]) && B.canRead('advanced', g.planes[0], g.planes[2])); assert.deepStrictEqual(AI0(make(line, 'simplified')).see, [[], [], [], []]);
+  const o = A.plan(g, none, undefined, () => .5); assert(!o[0] && !o[1] && o[2] && o[3]); assert(A.plan(g, none, o.map((x, i) => i ? x : { code: '9L2', bursts: 'MMMM', tail: null }), () => .5).every(Boolean));
+  const two = make([pl('SE5', 'allied', 5, 5, 0, 'human'), pl('SE5', 'allied', 5, 5, 0), pl('SE5', 'allied', 5, 5, 0, 'ai', 'ace'), pl('AL5', 'central', 18, 5, 3)]); assert.deepStrictEqual(AI0(two).lead, [null, 0, 0, null]);
+  let follow = 0; for (const code of ['3S2', '9L2', '14R2', '4S3']) for (let i = 0; i < 10; i++) { const luck = B.dice(i * 7 + 1).next, x = A.plan(two, two.planes.map(() => null), two.planes.map((_, s) => s ? null : { code, bursts: 'MMMM', tail: null }), luck); follow += x[1].code === code; } assert(follow > 12, `followed ${follow} of 40`);
+  for (let s = 1; s <= 6; s++) { // with a player in the fight, whoever the player can see has already chosen, and one more order finishes the turn
+    const luck = B.dice(s * 17).next; let x = B.newGame({ ...Sc.setup(Sc.get('last'), 0), seed: s });
+    while (!x.over && x.turn < 60) {
+      const t = A.tails(x), half = A.plan(x, t, undefined, luck), me = x.planes[0], see = A.links(x, t).see[0]; if (!me.out) {
+        assert(see.every(i => half[i])); const can = x.planes.filter(e => B.canTail(x.rules, me, e) && !B.closesCircle(t, 0, e.seat)); assert(can.every(e => half[e.seat])); const l = B.legal(me).ok; half[0] = { code: l[Math.floor(luck() * l.length)], bursts: 'MMMM', tail: can.length ? can[0].seat : null }; }
+      const all = A.plan(x, t, half, luck); assert(all.every((q, i) => q || x.planes[i].out)); x = B.resolve(x, all).game;
+    }
+  }
+}
 { // Scenario goals decide the winner and nothing else. Without one, the same dice give the same turn.
   const end = (goal, list, rules) => { const g = scene(list, 3, rules); g.goal = { got: [], ...goal }; const r = go(g); return [r.game.over && r.game.over.side, r.game.over && r.game.over.why, r]; };
   const far = C1(8, 9, 3), pair = [A1(5, 5, 0), far], w = (goal, l = pair) => end(goal, l).slice(0, 2);
@@ -226,7 +244,7 @@ const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.pa
 const T = Object.keys(B.P), al = T.filter(t => side(t) === 'allied'), ce = T.filter(t => side(t) === 'central'), pickN = (l, k, n) => Array.from({ length: n }, (_, i) => l[(k + i) % l.length]);
 const sizes = [[1, 1, 200], [2, 2, 24], [1, 3, 16], [4, 4, 8], [9, 9, 2]]; let n = 0, total = 0, last = null; const done = [], seen = {}, whys = {}, Sf = require('./scenarios.js'), fights = [];
 for (const [a, c, count] of sizes) for (let i = 0; i < count; i++) fights.push([a, c, { rules: ['simplified', 'standard', 'advanced', 'nokills'][i % 4], seed: i, fuel: 1 + (i % 7 === 6), planes: [...crew(pickN(al, i, a), 'allied', i % 3 ? 'veteran' : 'rookie'), ...crew(pickN(ce, i * 3, c), 'central', i % 5 ? 'veteran' : 'ace')] }]);
-for (const s of Sf.LIST) for (let i = 0; i < (s.goal ? 12 : 1); i++) { const set = Sf.setup(s, null); set.planes.forEach((p, k) => { p.pilot.name = 'P' + k; p.pilot.style = 'balanced'; }); fights.push([s.allied.length, s.central.length, { ...set, seed: i + 1 }]); }
+for (const s of Sf.LIST) for (let i = 0; i < (s.goal ? 24 : 1); i++) { const set = Sf.setup(s, null); set.planes.forEach((p, k) => { p.pilot.name = 'P' + k; p.pilot.style = 'balanced'; }); fights.push([s.allied.length, s.central.length, { ...set, seed: i + 1 }]); }
 for (const [a, c, setup] of fights) {
   let g = B.newGame(setup); assert.equal(new Set(g.planes.map(p => p.q + ',' + p.r)).size, a + c); assert(g.planes.every(p => B.onBoard(g.board, p.q, p.r)));
   const history = [], luck = B.dice(setup.seed + 99).next; // the same fights every time

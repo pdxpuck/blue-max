@@ -4,6 +4,8 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.3.0', what: ['Wingmen work together. Get behind a friend and you see which way they go next, and they see the same of you. Two friends in one hex facing the same way fly in formation, and the wingman usually follows the leader.',
+      'Computer pilots now stay closer to their wingmen, on both sides.', 'They no longer know exactly what their friends are about to do. They see only what you would see.'] },
     { v: '1.2.0', what: ['The game has a name of its own: Iron & Laurel, Dogfights of the Great War. The start page has new words too. Your fights, campaign, saved battles and links all carry on.'] },
     { v: '1.1.0', what: ['Campaign medals: each country gives its own, from the Iron Cross and the Military Cross up to the Blue Max. Your pilot card shows yours and what the next one takes.',
       'Do well and other squadrons may ask you to join them. The ones with famous pilots only ask for a good score. Your choice, every time.',

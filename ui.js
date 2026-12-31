@@ -538,6 +538,10 @@ function drawRest() {
   const t = $('hint'), after = foes().filter(e => BM.canTail(g.rules, e, me())).map(e => e.pilot.name), can = tailable(), way = { L: 'left', S: 'straight', R: 'right' }, o = [];
   if (S.tail !== null) o.push(`You are tailing ${g.planes[S.tail].pilot.name}. Their next move goes ${way[tailHint()]}.`);
   else if (can.length) o.push(`You can tail one of these planes and see which way it goes next. Your choice stands for this turn. ${can.map(e => `<button data-tail="${e.seat}">Tail ${e.pilot.name}</button>`).join(' ')}`);
+  const { see, lead } = S.placing ? { see: g.planes.map(() => []), lead: [] } : AI.links(g, S.tails), name = (i) => g.planes[i].pilot.name, goes = see[S.seat].filter(i => S.orders[i]).map(i => `${name(i)} goes ${way[BM.move(S.orders[i].code).tail]}`), behind = see.flatMap((l, i) => l.includes(S.seat) ? [name(i)] : []), wing = lead.flatMap((l, i) => l === S.seat ? [name(i)] : []);
+  if (goes.length) o.push(`You are behind ${goes.length > 1 ? 'friends' : 'a friend'} and can see the next move: ${list(goes)}.`);
+  if (wing.length) o.push(`${list(wing)} ${wing.length > 1 ? 'are' : 'is'} flying in formation with you and will usually follow your move.`);
+  if (behind.length) o.push(`${list(behind)} ${behind.length > 1 ? 'are' : 'is'} behind you and will see whether you go left, straight or right.`);
   if (after.length) o.push(`${list(after)} ${after.length > 1 ? 'are in position to tail you and may' : many() ? 'is in position to tail you and may' : 'is tailing you and will'} see whether you go left, straight or right.`);
   t.hidden = !!g.over || !!me().out || !o.length; t.innerHTML = o.map(x => `<div>${x}</div>`).join('');
   $('status').textContent = S.placing ? 'Choose where you start' : S.replay ? 'Watching a replay' : busy ? 'Planes are moving' : g.over ? `The ${many() ? 'fight' : 'duel'} is over` : me().out ? `Turn ${g.turn}: the fight goes on without you` : `Turn ${g.turn}: choose your maneuver`;

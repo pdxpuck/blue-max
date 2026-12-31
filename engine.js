@@ -204,8 +204,12 @@ const BM = (() => {
     return { ok, why, forced: null };
   }
 
-  function canTail(rules, a, b) {
-    if (rules === 'simplified' || a.side === b.side || a.out || b.out || a.spin || b.spin || a.smoke || a.fire) return false;
+  // Can a tail b? You choose one enemy a turn. canRead is the same thing for friends: you see which way every friend you are behind goes.
+  const canTail = (rules, a, b) => a.side !== b.side && behind(rules, a, b), canRead = (rules, a, b) => a.side === b.side && a.seat !== b.seat && behind(rules, a, b);
+  // Two friends in one hex facing the same way fly in formation, and the wingman may see the leader's whole move.
+  const inFormation = (rules, a, b) => rules !== 'simplified' && a.side === b.side && a.seat !== b.seat && !a.out && !b.out && !a.spin && !b.spin && a.q === b.q && a.r === b.r && a.h === b.h;
+  function behind(rules, a, b) {
+    if (rules === 'simplified' || a.out || b.out || a.spin || b.spin || a.smoke || a.fire) return false;
     const d = dist(a, b);
     if (d === 0) return a.h === b.h && (b.speed || 0) > (a.speed || 0);
     return d <= 3 && ahead(a, b) > 1e-6 && ahead(b, a) < -1e-6;
@@ -493,6 +497,6 @@ const BM = (() => {
     return o;
   }
 
-  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, closesCircle, blocker, aim, noShot, gliding, chart, newGame, zone, resolve, summary, viewFor, open, BOARDS, boardFor, dice, clone, deckFor };
+  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, canRead, inFormation, closesCircle, blocker, aim, noShot, gliding, chart, newGame, zone, resolve, summary, viewFor, open, BOARDS, boardFor, dice, clone, deckFor };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

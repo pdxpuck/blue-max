@@ -5,7 +5,9 @@
 - Unchanged on purpose: site address, repository name, storage keys (blue-max-*), the BM1 report format and share links, so nothing is lost. The Pour le Merite keeps its Blue Max nickname.
 - Name search 2026-12-31 (web, Justia and Trademarkia results; not legal advice): no game, company or trademark called Iron & Laurel or Iron and Laurel found.
   A search of the USPTO and EUIPO databases themselves wasn't possible from here.
-- Planned address: ironandlaurel.shellbackstudio.xyz. Moving must carry over saves, which live in the browser under the current address.
+- Hosting at shellbackstudio.xyz: JT wants it, but not now (2026-12-31). Suggested address: ironandlaurel.shellbackstudio.xyz.
+  Once GitHub Pages has a custom domain it redirects the old address, and browser saves belong to the old address.
+  So a way to carry saves over has to be live before the switch.
 
 ## Goal
 One human against AI pilots, and potentially alongside AI wingmen.
@@ -223,8 +225,8 @@ Our own choices, because the rules don't say:
 - Map sizes (17 by 11, 23 by 15, 29 by 19) and the starting formation.
 - Smoke that turns to fire on a turn with no hits is credited to whoever caused the smoke.
 - If both sides are wiped out at once, the side with more points wins. Duels keep their earlier rule.
-AI teamwork: pilots share out targets, help a friend who is being tailed, and know each other's plans so they
-keep out of the line of fire. Against pilots who ignore each other, it won 183 of 330 four-a-side test fights.
+AI teamwork, first version: pilots shared out targets, helped a friend who was being tailed, and knew each other's plans so they
+kept out of the line of fire (changed in v1.3.0, see below). Against pilots who ignore each other, it won 183 of 330 four-a-side test fights.
 Not in yet: choosing your own starting hex (planned with scenarios).
 
 ### Pilots far from the fight (JT's First Patrol report, fixed in v1.0.1)
@@ -235,14 +237,19 @@ Not in yet: choosing your own starting hex (planned with scenarios).
   In First Patrol test fights, time spent pointing away while far off fell from 21% to 4%. All won values were measured again (400 fights each).
   The Long Way Home fell from 20 to 15 (now rated Very hard) and The Last Patrol from 40 to 31 (now Hard); no scenario was changed.
 
-### Wingmen flying together (JT's idea, 2026-12-31, not started; JT settled the order: right after the campaign extras)
-- JT: flying together is generally safer than spreading out, so it should weigh in on the computer pilots' next moves.
-- JT: tailing applies to friends too, any plane you are behind, and is a way to coordinate with no real communication.
-  The online rules agree: a pilot may tail all eligible friendly planes, but only one enemy a turn. canTail() in engine.js refuses friends, so this is a gap.
-- Check against JT's rules PDF when this is picked up:
-  - Formation flying: same hex and facing, sharing the leader's maneuver.
-  - Teammates may not plan maneuvers together. Our computer teammates read each other's plans in choose() (info.plans).
-  - Circles of tailing are allowed with a die roll. We don't allow them (closesCircle).
+### Wingmen flying together (JT's idea, built 2026-12-31, v1.3.0)
+- JT: flying together is safer than spreading out, and tailing applies to any plane you are behind, as a way to coordinate without talking.
+- Sources: JT's rules PDF says you may tail "someone" you sit behind, doesn't mention sides or formation flying, and forbids closing a circle.
+  The older online rules say a pilot may tail all eligible friendly planes but one enemy, allow circles with a die roll, and have optional formation
+  flying (same hex and facing, the wingman may copy the leader's maneuver). Circles follow the PDF; friends and formations follow the online rules.
+- Reading friends is automatic, for all friends you are behind, next to your one enemy tail. No shooting bonus. Not under Simplified rules.
+- links() in ai.js works out who sees whom, in this order: enemy tails, formations, friends. Any link that would close a circle is left out.
+- Formation: the player always leads, then the better pilot. The player gets no button to follow a computer leader. It comes up in about 3 of 100
+  plane turns, and the wingman copied the leader about 70% of the time in test fights.
+- Computer pilots no longer read each other's exact orders, only what the rules show. Without a hint they assume a friend flies straight on.
+  They still share out targets, which only uses what is on the map.
+- STICK in ai.js is the pull toward the nearest friend. Pilots more than 4 hexes from a friend fell from 9% to 6% of turns. Against the old AI
+  the new one won 49% of 320 fights, so this is about how it feels, not strength.
 
 ## Ready for accounts, records and campaigns (JT, 2026-12-30: "Don't design us into a hole")
 - A fight is plain data: setup, dice seed and orders. The same three always give the same fight, so a server can
