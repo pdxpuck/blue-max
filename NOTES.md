@@ -64,8 +64,12 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   The roster shows kills and status (flying, hospital, prisoner, killed). Both read from the same pilot list as the news.
 - Suggested, not confirmed by JT: medals at victory milestones, such as the Pour le Merite (the Blue Max) for German pilots.
   The number of victories needed rose during the war, so check dates and thresholds against sources first.
+- From JT: a campaign page of its own, separate from the map, where the player sees their progress, the leaderboard and any medals.
+  The news, the rosters and the next mission fit there too.
+- Possible later, JT isn't sure it's needed: other squadrons try to recruit you, as in the old Red Baron game, and an offer from
+  one with famous pilots is a big prize. To keep that open, every pilot on the roster has a squadron from the start, and it can change over time.
 - Open question for JT: do real pilots' fates follow history, or are they left to chance?
-- Aces come after campaigns, so a roster entry must fit both kinds of pilot from the start: id, name, side, service, planes flown,
+- Aces come after campaigns, so a roster entry must fit both kinds of pilot from the start: id, name, side, service, squadron (with dates), planes flown,
   skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
 - The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
 - Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
