@@ -52,6 +52,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Order: start page, tutorial (a guided duel), choosing your starting hex, then the first campaign version:
   the headquarters page, one pilot flown through dated missions, rosters and leaderboard, and hospital, capture and death.
   Medals, news and transfer offers follow after that.
+- tutorial.js holds the guided duel. Turns 1 to 4 are scripted with a fixed seed, and test.js flies them. It never touches a saved fight.
 - Ideas for if there are more players: a leaderboard across all players, and matchmaking.
 
 ## Campaign plan (approved by JT, comes after the starting hex)

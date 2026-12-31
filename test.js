@@ -79,6 +79,14 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const v = B.viewFor(g, 0); assert(!('rng' in v) && !('engine' in v.planes[1]) && !('jamF' in v.planes[1]) && v.planes[0].engine === 6); assert.equal(B.viewFor({ ...g, rules: 'simplified' }, 0).planes[1].engine, 2);
 }
 
+{ // The tutorial's scripted turns: every move is legal, both lessons' shots hit, the tailing hint is right and the fight goes on.
+  const T = require('./tutorial.js'), want = T.CARDS.filter(c => c.want).map(c => c.want); let g = B.newGame(T.setup); const got = [];
+  want.forEach((code, i) => {
+    const tail = i === 3 ? 1 : null; if (tail) assert.equal(B.move(T.FOE[i + 1]).tail, 'L');
+    const r = B.resolve(g, [{ code, bursts: 'MMMM', tail }, { code: T.FOE[i + 1], bursts: 'SSSS', tail: null }]); g = r.game; got.push(shots(r).filter(s => s.seat === 0 && s.blue + s.red).length); assert.equal(shots(r).filter(s => s.seat === 1).length, 0);
+  });
+  assert.deepEqual(got, [0, 0, 1, 1]); assert(!g.over); assert(T.CARDS[T.CARDS.length - 1].free);
+}
 { // Pilot names: surnames are unique across every list, never repeat in a fight, and stay away for several fights.
   const N = require('./names.js'), every = Object.values(N.LISTS).flatMap(l => l.names), last = (n) => n.split(' ').pop(); assert.equal(new Set(every).size, every.length); assert(every.length > 200);
   const d = B.dice(5), types = ['SE5', 'CAM', 'S13', 'N28', 'SP7', 'DR1', 'DV7', 'AL5', 'PF3', 'SS3']; let recent = [];

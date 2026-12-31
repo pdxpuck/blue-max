@@ -14,6 +14,7 @@ h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-h
 h1{font-size:30px}h2{font-size:22px}
 button,select{font:600 16px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
 button:hover:not(:disabled),select:hover{border-color:var(--dim)}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #home[hidden],#fight[hidden]{display:none}
@@ -41,6 +42,8 @@ section{background:var(--panel);border-radius:8px;padding:14px}
 #zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}#zoom button{background:#262a24e6;min-width:44px;padding:0 10px}
 #zoom [aria-pressed=true]{background:var(--ink);color:#1b1e1a}
 #goal{background:#2f4b63;color:#fff;padding:6px 14px;font-size:15px;line-height:1.3}#goal[hidden]{display:none}#goal span{color:#cfe2f3;white-space:nowrap}
+#coach{background:var(--ink);color:#1b1e1a;padding:10px 14px 12px;font-size:16px;line-height:1.4;max-height:48%;overflow-y:auto;flex:none}#coach[hidden]{display:none}#coach p{margin:3px 0 0}#coach small{font:500 14px Barlow,sans-serif;color:#5a5d50;margin-inline-start:6px}#coach div{display:flex;gap:8px;margin-top:8px}#coach .main{background:var(--red);border-color:var(--red);color:#fff}
+.taught #report{display:none}.mv[data-ask]{outline:3px solid var(--warn);outline-offset:-1px;animation:ask 1.2s ease-in-out infinite alternate}@keyframes ask{to{outline-color:#fff}}@media(prefers-reduced-motion:reduce){.mv[data-ask]{animation:none}}
 #alarm{background:#a32716;color:#fff;padding:7px 14px;font-size:15.5px;line-height:1.35}#alarm[hidden]{display:none}
 #report{padding:8px 14px;border-top:1px solid var(--line);max-height:132px;overflow-y:auto;font-size:15.5px}
 #report p{margin:0 0 3px}#report h2{display:inline;margin-inline-end:10px}#report button{float:right;margin-inline-start:10px}
@@ -141,6 +144,7 @@ dialog::backdrop{background:#000a}
     <section id="stage" aria-label="Map and orders">
       <div id="mapbox"><svg id="map" role="img" aria-label="Hex map with every plane"></svg>
         <div id="zoom"><button id="zin" data-tip="Zoom in. The mouse wheel works too" aria-label="Zoom in">+</button><button id="zout" data-tip="Zoom out. The mouse wheel works too" aria-label="Zoom out">&minus;</button><button id="zfit" data-tip="Keep you, nearby planes and your possible moves in view" aria-pressed="true">Follow planes</button><button id="zall" data-tip="Show the whole board" aria-pressed="false">Whole map</button></div></div>
+      <div id="coach" role="status" aria-live="polite" hidden></div>
       <div id="goal" hidden></div>
       <div id="alarm" role="alert" hidden></div>
       <div id="report" role="status" aria-live="polite"></div>
@@ -209,6 +213,7 @@ dialog::backdrop{background:#000a}
 <script src="ai.js"></script>
 <script src="scenarios.js"></script>
 <script src="names.js"></script>
+<script src="tutorial.js"></script>
 <script src="report.js"></script>
 <script src="store.js"></script>
 <script src="ui.js"></script>
