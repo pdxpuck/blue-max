@@ -67,7 +67,8 @@ function mini(code) {
 }
 
 // Farmland, drawn once. The same seed gives the same fields every time.
-function land(b) {
+// quiet: flat, pale woods for the board, so nothing on the ground looks like smoke or a plane.
+function land(b, quiet) {
   let sd = 41; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const W = PAD * 2 + (b.w + .5) * U, H = PAD * 2 + (b.h - 1) * V + V * 1.34, nx = 11, ny = 7, g = [];
   for (let j = 0; j <= ny; j++) g.push(Array.from({ length: nx + 1 }, (_, i) => [
@@ -82,30 +83,32 @@ function land(b) {
   o += `<path d="M-20 ${H * .78}C${W * .2} ${H * .62} ${W * .3} ${H * .95} ${W * .52} ${H * .8}S${W * .8} ${H * .5} ${W + 20} ${H * .66}" fill="none" stroke="#7f9fa6" stroke-width="15"/><path d="M${W * .2} -20C${W * .26} ${H * .3} ${W * .14} ${H * .6} ${W * .3} ${H + 20}" fill="none" stroke="#d8cda6" stroke-width="6"/>`;
   let tr = `M${W * .53} -10`; for (let y = 8; y < H + 20; y += 18) tr += `L${W * .53 + (y % 36 ? 14 : 0) + Math.sin(y / 70) * 26} ${y}`;
   o += `<path d="${tr}" fill="none" stroke="#8a7650" stroke-width="13" opacity=".55"/><path d="${tr}" fill="none" stroke="#5c4a30" stroke-width="4"/>`;
-  for (let k = 0; k < 9; k++) { const x = rnd() * W, y = rnd() * H; for (let n = 0; n < 13; n++) { const a = x + (rnd() - .5) * 110, c = y + (rnd() - .5) * 70, s = 5 + rnd() * 6; o += `<circle cx="${(a + 3).toFixed(0)}" cy="${(c + 4).toFixed(0)}" r="${s.toFixed(1)}" fill="#4c5a38"/><circle cx="${a.toFixed(0)}" cy="${c.toFixed(0)}" r="${s.toFixed(1)}" fill="#6d8050"/>`; } }
+  for (let k = 0; k < 9; k++) { const x = rnd() * W, y = rnd() * H; for (let n = 0; n < 13; n++) { const a = x + (rnd() - .5) * 110, c = y + (rnd() - .5) * 70, s = 5 + rnd() * 6; o += quiet ? `<path d="M${a.toFixed(0)} ${(c - s).toFixed(0)}l${(s * .8).toFixed(1)} ${(s * 1.7).toFixed(1)}h${(-s * 1.6).toFixed(1)}z" fill="#8a9a66"/>` : `<circle cx="${(a + 3).toFixed(0)}" cy="${(c + 4).toFixed(0)}" r="${s.toFixed(1)}" fill="#4c5a38"/><circle cx="${a.toFixed(0)}" cy="${c.toFixed(0)}" r="${s.toFixed(1)}" fill="#6d8050"/>`; } }
   let hx = '';
   for (let r = 0; r < b.h; r++) for (let c = 0; c < b.w; c++) { const [x, y] = pos(c - Math.floor(r / 2), r); hx += `<polygon points="${hexPts(x, y, R)}"/>`; }
   const side = (c, k) => { let d = ''; for (let r = 0; r < b.h; r++) { const [x, y] = pos(c - Math.floor(r / 2), r); d += (r ? 'L' : 'M') + `${x + k * U / 2} ${y - R / 2}L${x + k * U / 2} ${y + R / 2}`; } return d; };
   const wst = side(0, -1), est = side(b.w - 1, 1);
-  o += `<rect x="-900" y="-900" width="${W + 1800}" height="${H + 1800}" fill="#e6e2c4" opacity=".34"/><g fill="none" stroke="#5d6647" stroke-width="1.3" opacity=".6">${hx}</g>
+  o += `<rect x="-900" y="-900" width="${W + 1800}" height="${H + 1800}" fill="#e6e2c4" opacity="${quiet ? .46 : .34}"/><g fill="none" stroke="#5d6647" stroke-width="1.3" opacity=".6">${hx}</g>
   <g fill="none" stroke-width="9"><path d="${wst}" stroke="#f3eee0"/><path d="${wst}" stroke="#26468c" stroke-dasharray="17 34"/><path d="${wst}" stroke="#c8321f" stroke-dasharray="17 34" stroke-dashoffset="-34"/><path d="${est}" stroke="#e8b93a"/><path d="${est}" stroke="#16181a" stroke-dasharray="17 17"/></g>`;
   return { W, H, o };
 }
 function layMap() {
-  const l = land(S.game.board);
+  const l = land(S.game.board, true);
   full = { w: l.W, h: l.H };
   $('map').innerHTML = `<g>${l.o}</g><g id="marks"></g><g id="over"></g><g id="air"></g><g id="fx"></g><g id="spot"></g>`;
 }
 
 const COLOR = { me: '#1f5fa8', mate: '#2f7f86', foe: '#a32716' }, GLOW = { me: '#dcecfb', mate: '#d8f0ee', foe: '#fbe3dc' };
-function arcs(p, c) {
-  let o = '';
+// The hexes a plane's guns point at.
+function reach(p) {
+  const o = [];
   for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) {
     const t = { q: p.q + q, r: p.r + r, h: p.h }; if (!BM.onBoard(S.game.board, t.q, t.r) || !BM.dist(p, t)) continue;
-    if ((fwd(p) && BM.bears(p, t, 'fwd')) || (p.obs && BM.bears(p, t, 'obs'))) o += `<polygon points="${hexPts(...pos(t.q, t.r), R)}" fill="${c}" opacity=".3"/>`;
+    if ((fwd(p) && BM.bears(p, t, 'fwd')) || (p.obs && BM.bears(p, t, 'obs'))) o.push(t);
   }
   return o;
 }
+const arcs = (p, c) => reach(p).map(t => `<polygon points="${hexPts(...pos(t.q, t.r), R - 2.5)}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".6" stroke-width="2.5"/>`).join('');
 const ang = (h) => h * 60;
 
 // ---------- Camera: follows both planes unless the player zooms or drags ----------
@@ -123,7 +126,9 @@ function glide(c) {
 }
 function around(pts) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.max(x1 - x0 + 110, 330), h: Math.max(y1 - y0 + 130, 270) };
+  // Half a hex of margin all round, and room at the top for the zoom buttons.
+  const w = Math.max(x1 - x0 + 84, 330), h = Math.max(y1 - y0 + 116, 270), m = $('map'), W = m.clientWidth || 1, H = m.clientHeight || 1, bar = 56, k = Math.max(w / W, h / Math.max(80, H - bar));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - bar * k / 2, w: W * k, h: H * k };
 }
 // Planes worth keeping in view: everyone in a duel, otherwise the player's own corner of the fight.
 function focus(ps) {
@@ -139,7 +144,15 @@ function aim(rec) {
   const here = ([q, r]) => BM.onBoard(S.game.board, q, r);
   if (rec) { const pts = focus(rec.before).flatMap(p => rec.paths[p.seat]).filter(here); return glide(around(pts.length ? pts.map(([q, r]) => pos(q, r)) : [[full.w / 2, full.h / 2]])); }
   const ps = view === null ? S.game.planes : S.history[view].after, pts = focus(ps).filter(p => !['wrong', 'home', 'fled'].includes(p.out) || !many()).map(p => pos(p.q, p.r));
-  if (view === null && !S.game.over && !busy && !me().out) for (const c of myMoves().ok) { const f = BM.fly(me().q, me().r, me().h, c); if (here([f.q, f.r])) pts.push(pos(f.q, f.r)); }
+  // Whatever the player may need to see this turn: every gun range in view, every hex they can fly through, and where their guns would point after it.
+  // A small screen keeps closer in, and moves out for the picked maneuver only.
+  const roomy = $('map').clientWidth >= 600;
+  const add = (l) => l.forEach(h => pts.push(pos(h.q, h.r)));
+  if (!S.game.over) for (const p of focus(ps)) if (!p.out && rel(p) !== 'mate') add(reach(p));
+  if (view === null && !S.game.over && !busy && !me().out) for (const c of myMoves().ok) {
+    const f = BM.fly(me().q, me().r, me().h, c); f.path.filter(here).forEach(([q, r]) => pts.push(pos(q, r)));
+    if ((roomy || c === S.sel) && here([f.q, f.r])) add(reach({ ...me(), q: f.q, r: f.r, h: f.h }));
+  }
   glide(around(pts.length ? pts : [[full.w / 2, full.h / 2]]));
 }
 function setMode0() { mode = 'fit'; $('zfit').setAttribute('aria-pressed', true); }
@@ -150,7 +163,10 @@ function outline(type, c) {
   return `<path d="M${tri ? -7 : -3} ${-s + 3}h5v-3h10v${2 * s}h-10v-3h-5zM-25 -9h8v18h-8zM-27 -2l31 -3h13v10h-13l-31 -3z" fill="${c}" stroke="${c}" stroke-width="5" stroke-linejoin="round"/>`;
 }
 function plane(p, x, y, a, k = 1.05) {
-  const smoke = p.fire ? '<path d="M-20 0C-34 -9 -44 6 -62 -3C-46 11 -34 12 -20 0" fill="#f08a2c"/><circle cx="-56" cy="3" r="9" fill="#3b3833" opacity=".6"/>' : p.smoke ? '<g fill="#4a4844" opacity=".55"><circle cx="-30" r="6"/><circle cx="-43" cy="4" r="9"/><circle cx="-60" cy="-2" r="11"/></g>' : '';
+  // Smoke and fire stream back from the tail. The pale edge marks them as part of the plane, since nothing on the ground has one.
+  const puffs = (c, x = 0) => `<path d="M-14 0C-30 -7 -34 -11 -44 -9C-50 -18 -64 -17 -68 -8C-80 -8 -82 7 -71 10C-66 18 -52 17 -47 9C-36 10 -30 6 -14 0Z" fill="${c}"${x ? ` stroke="${x}" stroke-width="7" stroke-linejoin="round"` : ''}/>`;
+  const smoke = p.fire ? `${puffs('#fff1c9', '#fff1c9')}${puffs('#d8401c')}<path d="M-14 0C-28 -5 -38 -8 -58 -3C-46 1 -52 5 -60 6C-42 8 -28 4 -14 0Z" fill="#ffc23d"/>`
+    : p.smoke ? `${puffs('#fffdf0', '#fffdf0')}${puffs('#35322e')}<g fill="none" stroke="#8d8880" stroke-width="2.5" stroke-linecap="round"><path d="M-44 2c-4 -6 -11 -4 -11 1M-62 5c-3 -6 -11 -5 -11 0"/></g>` : '';
   return `<g transform="translate(${x + 5} ${y + 8}) rotate(${a}) scale(${k})">${shade(p.type)}</g><g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">${smoke}${outline(p.type, GLOW[rel(p)])}${sprite(p.type, p.side)}</g>`;
 }
 const label = (p) => p.seat === S.seat ? 'You' : many() ? p.pilot.name.split(' ').pop() : 'Enemy';
@@ -343,7 +359,7 @@ const ghostFor = (code) => { const p = me(), f = BM.fly(p.q, p.r, p.h, code), ou
 function pick(code, redraw = true) {
   S.sel = code; const p = me(), f = BM.fly(p.q, p.r, p.h, code), out = f.path.find(([q, r]) => !BM.onBoard(S.game.board, q, r));
   ghost = { ...f, off: out ? BM.edge(S.game.board, ...out) : null };
-  if (redraw) { drawChart(); drawMap(); save(); }
+  if (redraw) { drawChart(); drawMap(); save(); aim(); }
 }
 function drawCards() {
   const ps = view === null ? S.game.planes : S.history[view].after, rank = { me: 0, mate: 1, foe: 2 }, order = ps.slice().sort((a, b) => rank[rel(a)] - rank[rel(b)]);
