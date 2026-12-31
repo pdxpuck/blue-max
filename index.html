@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Blue Max</title>
+<title>Iron &amp; Laurel: Dogfights of the Great War</title>
 <meta name="claude:search" content="A playable World War I dogfight on a hex map, one-on-one or in teams with computer wingmen and enemies. The player picks a maneuver from their plane's chart, all planes move at once, and guns fire by themselves. Dark page with a farmland map, plane cards with damage boxes, a turn log and replays. A solo version of a classic hex board wargame.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -31,7 +31,7 @@ button:disabled{opacity:.4;cursor:default}
 #hero{position:relative;margin:0 -16px;height:min(52vh,440px);min-height:300px;overflow:hidden;border-radius:0 0 12px 12px;background:#a9ae84}
 #sky{position:absolute;inset:0;width:100%;height:100%}
 #hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1b1e1af2 0,#1b1e1ad9 34%,#1b1e1a00 68%)}
-.pitch{position:absolute;z-index:1;inset:auto auto 32px 28px;max-width:430px}.pitch h1{font-size:clamp(60px,9vw,104px);line-height:.92}.pitch p{margin:12px 0 0;font-size:18px;line-height:1.45}
+.pitch{position:absolute;z-index:1;inset:auto auto 28px 28px;max-width:470px}.pitch h1{font-size:clamp(56px,7.4vw,92px);line-height:.92;white-space:nowrap}.pitch .sub{font:600 24px/1.2 "Barlow Condensed",Barlow,sans-serif;color:var(--warn)}.pitch p{margin:10px 0 0;font-size:18px;line-height:1.45}
 #menu{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}#menu button{grid-column:span 3}
 #menu button{text-align:start;padding:14px 16px;font-size:20px;line-height:1.2;display:flex;flex-direction:column;justify-content:flex-start}#menu small{font-size:15px;font-weight:500;color:var(--dim);margin-top:4px;line-height:1.35}
 #menu .lead{background:var(--red);border-color:var(--red)}#menu .wide{grid-column:1/-1}#menu .big{grid-column:span 3;font-size:26px;padding:20px;min-height:128px}#menu .big small{font-size:16px}#menu .lead small{color:#fff}#menu .lead:hover{background:#c83f2b}#menu button:disabled{opacity:1;color:#8d9083;background:none;border-style:dashed}#menu button:disabled small{color:#8d9083}
@@ -138,11 +138,11 @@ dialog::backdrop{background:#000a}
 <body>
 <div id="home" hidden>
   <div id="hero"><div class="vers"><button class="newer" hidden></button><button class="ver" data-tip="What's new in this version"></button></div><svg id="sky" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-    <div class="pitch"><h1>Blue Max</h1><p>The Western Front, 1917. Your plane is made of wood and cloth, and the enemy is somewhere in the haze. Take a fighter up, pick your moves, and get behind them before they get behind you.</p></div></div>
+    <div class="pitch"><h1>Iron &amp; Laurel</h1><p class="sub">Dogfights of the Great War</p><p>Wood, canvas and nerve. Make your name over the Western Front. Do you have what it takes to face the best?</p></div></div>
   <nav id="menu" aria-label="Main menu"></nav>
   <section id="how"><h2>How a fight works</h2><div id="steps"></div></section>
   <section id="tryout"><h2>Good first missions</h2><div id="picksHome"></div></section>
-  <footer><p class="studio"><a href="https://shellbackstudio.xyz">Shellback Studio</a> Crafting what's missing.</p><p>This game is an unofficial fan project by Shellback Studio, based on the board game Blue Max, designed by Phil Hall and published by GDW, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with any of them.</p></footer>
+  <footer><p class="studio"><a href="https://shellbackstudio.xyz">Shellback Studio</a> Crafting what's missing.</p><p>Inspired by the classic board game Blue Max. That game was designed by Phil Hall and published by GDW. This is an unofficial fan project by Shellback Studio, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with any of them.</p></footer>
 </div>
 <div id="hq" hidden>
   <header><h1>Headquarters</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button data-hq="home">Main menu</button></header>
@@ -150,7 +150,7 @@ dialog::backdrop{background:#000a}
 </div>
 <div id="fight" hidden>
 <header>
-  <h1>Blue Max</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button id="homeBtn" data-tip="Back to the start page. Your fight is saved">Main menu</button>
+  <h1>Iron &amp; Laurel</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button id="homeBtn" data-tip="Back to the start page. Your fight is saved">Main menu</button>
   <div id="status" role="status" aria-live="polite"></div>
   <span id="rulesNow"></span><button id="aimBtn" data-tip="What this fight is about and how to win it">Objective</button><button id="helpBtn" data-tip="The rules in brief">How to play</button>
   <button id="bugBtn" data-tip="Tell us what went wrong and include this duel">Report<span class="more"> a problem</span></button>

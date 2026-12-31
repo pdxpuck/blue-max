@@ -4,6 +4,7 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.2.0', what: ['The game has a name of its own: Iron & Laurel, Dogfights of the Great War. The start page has new words too. Your fights, campaign, saved battles and links all carry on.'] },
     { v: '1.1.0', what: ['Campaign medals: each country gives its own, from the Iron Cross and the Military Cross up to the Blue Max. Your pilot card shows yours and what the next one takes.',
       'Do well and other squadrons may ask you to join them. The ones with famous pilots only ask for a good score. Your choice, every time.',
       'More news: the big events of the war on their real dates, who leads both sides, and how your squadron did each month.', 'Escadrilles 3 and 103 were both part of the Storks. The squadron page now explains that and tells them apart.'] },

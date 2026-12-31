@@ -1,4 +1,4 @@
-// Blue Max: AI pilots. They only use what a human opponent could see:
+// Iron & Laurel: AI pilots. They only use what a human opponent could see:
 // position, heading, last maneuvers, smoke, fire and spins. Never hidden damage or the player's chosen move.
 // AI pilots on one side do know each other's plans for the turn, so they can stay out of each other's line of fire.
 const AI = (() => {

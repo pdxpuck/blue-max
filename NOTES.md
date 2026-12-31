@@ -1,4 +1,11 @@
-# Blue Max: solo game vs. AI pilots
+# Iron & Laurel (formerly Blue Max): solo game vs. AI pilots
+
+## Name (JT, 2026-12-31)
+- Iron & Laurel, "Dogfights of the Great War". Credit line: "Inspired by the classic board game Blue Max" and the unofficial fan project note.
+- Unchanged on purpose: site address, repository name, storage keys (blue-max-*), the BM1 report format and share links, so nothing is lost. The Pour le Merite keeps its Blue Max nickname.
+- Name search 2026-12-31 (web, Justia and Trademarkia results; not legal advice): no game, company or trademark called Iron & Laurel or Iron and Laurel found.
+  A search of the USPTO and EUIPO databases themselves wasn't possible from here.
+- Planned address: ironandlaurel.shellbackstudio.xyz. Moving must carry over saves, which live in the browser under the current address.
 
 ## Goal
 One human against AI pilots, and potentially alongside AI wingmen.

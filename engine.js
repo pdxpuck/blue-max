@@ -1,4 +1,4 @@
-// Blue Max: rules engine. No drawing and no storage here, so it can run in a page, in tests or on a server.
+// Iron & Laurel: rules engine. No drawing and no storage here, so it can run in a page, in tests or on a server.
 //
 // A game is plain JSON. newGame(setup) starts one from a setup (see below) and resolve(game, orders) returns
 // the next state without changing the old one. Dice come from a seed kept in the game, so the same setup,

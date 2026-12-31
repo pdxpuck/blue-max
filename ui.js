@@ -1,4 +1,4 @@
-// Blue Max: map, chart, cards, log and controls. The player sits in S.seat; every other plane is flown by the AI.
+// Iron & Laurel: map, chart, cards, log and controls. The player sits in S.seat; every other plane is flown by the AI.
 {
 const $ = (id) => document.getElementById(id);
 const U = 60, V = U * Math.sqrt(3) / 2, PAD = 62;
@@ -670,13 +670,13 @@ $('btList').addEventListener('click', async (e) => {
   try {
     const x = await shared();
     if (go === 'link') { const url = location.href.split('#')[0] + '#battle=' + Battles.toLink(x.data); await navigator.clipboard.writeText(url); say('Link copied.'); }
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x.data], { type: 'text/plain' })); a.download = `Blue Max - ${x.title.replace(/[^\w -]+/g, '')}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('File saved. Send it to anyone who should see the fight.'); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x.data], { type: 'text/plain' })); a.download = `Iron and Laurel - ${x.title.replace(/[^\w -]+/g, '')}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('File saved. Send it to anyone who should see the fight.'); }
   } catch (err) { say(go === 'link' ? 'Your browser blocked copying. Save it as a file instead.' : 'This battle could not be shared.'); }
 });
 $('btFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { if (f.size > 6e5) throw 0; const text = await f.text(), b = await Battles.read(text); $('battles').close(); watch(b, 'battle=' + Battles.toLink(await Battles.pack(b, b)), true); }
-  catch (err) { $('btSaid').textContent = 'That file has no Blue Max battle in it.'; }
+  catch (err) { $('btSaid').textContent = 'That file has no Iron & Laurel battle in it.'; }
 };
 $('btClose').onclick = () => $('battles').close(); $('battles').addEventListener('close', () => { waiting = sharing = sure = null; });
 // Opens a battle from its address: one of the player's own slots, or a whole fight carried in a link.
@@ -1034,7 +1034,7 @@ const oops = []; addEventListener('error', (e) => { if (oops.length < 5) oops.pu
 let packed = '';
 function writeReport() {
   const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; }, d = S.draft || {};
-  $('bugOut').value = `Blue Max: problem report\nFrom: ${d.name || '(no name)'}\nWhat went wrong: ${d.text || '(nothing written)'}\n
+  $('bugOut').value = `Iron & Laurel: problem report\nFrom: ${d.name || '(no name)'}\nWhat went wrong: ${d.text || '(nothing written)'}\n
 Fight: ${S.game.planes.map(p => `${who(p)} in ${BM.P[p.type].name} (${p.side}${p.pilot.level ? ', ' + p.pilot.level : ''})`).join('; ')}. Rules: ${RULES[S.game.rules].split(':')[0]}, fuel x${S.setup.fuel}
 ${Scenarios.get(S.setup.scenario) ? `Scenario: ${Scenarios.get(S.setup.scenario).name}\n` : ''}Turns flown: ${S.history.length}${view === null ? '' : `, looking back at turn ${S.history[view].turn}`}${S.game.over ? ', fight over' : ''}
 Under the map: ${plain($('report').innerHTML.replace(/<button.*?<\/button>/g, '').replace(/<\/(p|h2|button)>/g, ' ')).replace(/\s+/g, ' ').trim()}

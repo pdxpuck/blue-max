@@ -1,4 +1,6 @@
-# Blue Max duel
+# Iron & Laurel
+
+*Dogfights of the Great War*
 
 A browser dogfight game on a flat hex map: a duel against an AI pilot, or a team fight with AI wingmen, with 19 First World War planes.
 The artwork and code are our own.
@@ -27,6 +29,6 @@ Play it at https://pdxpuck.github.io/blue-max/, or open `index.html` in a browse
 Save the report as a text file, then run `node tools/read-report.js report.txt`.
 
 ## Credits
-This is an unofficial fan project. It is based on the board game Blue Max, designed by Phil Hall and published by GDW,
-and follows the rules, plane data and combat tables of the online version at [YouPlayIt](https://www.youplayit.net/).
-It isn't affiliated with or endorsed by either of them. The game's name and data belong to their owners.
+This is an unofficial fan project, inspired by the classic board game Blue Max, designed by Phil Hall and published by GDW.
+It follows the rules, plane data and combat tables of the online version at [YouPlayIt](https://www.youplayit.net/).
+It isn't affiliated with or endorsed by either of them. The board game's name and data belong to their owners.
