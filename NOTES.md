@@ -39,7 +39,12 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Each has a date, a story, planes, and optional starting hexes, pilot levels and map size. Real events are in "past" and were checked against sources.
 - won is the Allied win rate in test fights. After changing the AI or a scenario, run node tools/balance.js and update it.
 - A setup carries scenario: its id, or null for a fight the player built. Records and campaigns can use that id, so don't change ids.
-- Not done yet: goals other than shooting down the other side, choosing your own starting hex, real aces in the pilot seats.
+- Goals: three scenarios have one (hold out, get home, take photographs and get home). A goal belongs to one plane and only decides
+  who wins, in judge() in engine.js. The flat rules stay as written. The other nine are won by the last side in the air, as JT expected.
+- Each scenario sets its own fuel (double or triple tanks) and map size, because JT found fuel ran out too fast and wanted bigger maps.
+  Both are YouPlayIt game options, and the player can change them. "huge" (37 by 25) is our own size.
+- Fights saved before goals existed keep their old settings and have no goal.
+- Not done yet: choosing your own starting hex, real aces in the pilot seats.
 
 ## Rule questions from playtesting
 - Gliding has no time limit in the flat rules. JT chose to keep the rules as they are, without a forced-landing

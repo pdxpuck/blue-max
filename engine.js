@@ -115,7 +115,7 @@ const BM = (() => {
       rudder: null, obsOut: 0, spin: false, recovered: false, out: null,
     };
   }
-  const BOARDS = { small: { w: 17, h: 11 }, medium: { w: 23, h: 15 }, large: { w: 29, h: 19 } };
+  const BOARDS = { small: { w: 17, h: 11 }, medium: { w: 23, h: 15 }, large: { w: 29, h: 19 }, huge: { w: 37, h: 25 } };
   const boardFor = (n) => n <= 2 ? 'small' : n <= 8 ? 'medium' : 'large';
   // Small seeded random generator (mulberry32). next() moves the state on; state() is what gets saved.
   function dice(seed) {
@@ -137,7 +137,7 @@ const BM = (() => {
       spots[side] = 0;
     }
     const planes = setup.planes.map((p, i) => newPlane(p, i, p.at || base[p.side][spots[p.side]++], setup.fuel || 1));
-    return { v: 2, board, rules: setup.rules || 'advanced', turn: 1, rng: d.state(), planes, over: null };
+    return { v: 2, board, rules: setup.rules || 'advanced', turn: 1, rng: d.state(), planes, over: null, ...(setup.goal ? { goal: { got: [], ...clone(setup.goal) } } : {}) };
   }
 
   const gliding = (p) => p.engine <= 0 || p.fuel <= 0;
@@ -280,7 +280,7 @@ const BM = (() => {
       if (!canTail(g.rules, before[i], before[t])) throw new Error(`Plane ${i} cannot tail plane ${t}`);
       if (closesCircle(tails.map((x, k) => k === i ? null : x), i, t)) throw new Error('Tailing in a circle is not allowed');
     });
-    const deck = deckFor(g.rules), paths = [];
+    const deck = deckFor(g.rules), paths = [], goalNow = g.goal && { goal: clone(g.goal) }; // the record keeps the goal as it stood
 
     // 1. Everyone moves together.
     g.planes.forEach((p, i) => {
@@ -412,6 +412,12 @@ const BM = (() => {
     });
     g.planes.forEach(p => { p.firedAt = p.firing || []; delete p.firing; });
 
+    // Pictures: a camera plane still flying has photographed each mark it flew over or right beside.
+    if (g.goal && g.goal.kind === 'photo' && !g.planes[g.goal.seat].out) g.goal.spots.forEach(([q, r], k) => {
+      if (g.goal.got.includes(k) || !paths[g.goal.seat].some(([x, y]) => dist({ q, r }, { q: x, r: y }) <= 1)) return;
+      g.goal.got.push(k); say(g.goal.seat, `Photographed a target, ${g.goal.got.length} of ${g.goal.spots.length}`);
+    });
+
     // 4. Kills, exits and the end of the fight.
     const down = (p) => ['shot', 'exploded', 'pilot'].includes(p.out);
     g.planes.forEach((p, i) => {
@@ -426,9 +432,21 @@ const BM = (() => {
       }
     });
     const up = (side) => g.planes.some(p => p.side === side && !p.out);
-    if (!up('allied') || !up('central')) g.over = result(g, down);
+    const won = g.goal && judge(g, down, up);
+    if (won) g.over = { ...result(g, down), ...won }; else if (!up('allied') || !up('central')) g.over = result(g, down);
     g.turn++; g.rng = d6.state();
-    return { game: g, record: { turn: game.turn, rng: game.rng, before, after: clone(g.planes), orders: clone(orders), paths, tails, log } };
+    return { game: g, record: { turn: game.turn, rng: game.rng, before, after: clone(g.planes), orders: clone(orders), paths, tails, log, ...goalNow } };
+  }
+  // A scenario's goal belongs to one plane, and decides which side wins. It never changes how planes fly or fight.
+  //   hold: still flying at the end of the given turn. home: leaves over its own home edge.
+  //   photo: flies over or beside every mark, then leaves over its own home edge.
+  // The goal is also met if every enemy is gone. Returns the winner and why, or null while it is still open.
+  function judge(g, down, up) {
+    const { kind, seat, turns, spots, got } = g.goal, p = g.planes[seat], foe = p.side === 'allied' ? 'central' : 'allied', safe = p.out === 'home' || p.out === 'fled', all = kind !== 'photo' || got.length === spots.length;
+    if (kind !== 'hold' && safe && all) return { side: p.side, why: kind };
+    if (p.out) return { side: foe, why: down(p) ? 'down' : safe && kind === 'photo' ? 'empty' : 'left' };
+    if (!up(foe)) return { side: p.side, why: 'clear' };
+    return kind === 'hold' && g.turn >= turns ? { side: p.side, why: 'hold' } : null;
   }
   // side: which side won the fight, or null for a draw. best: seat of the top pilot, by points, then kills, then least damage.
   function result(g, down) {
@@ -442,7 +460,7 @@ const BM = (() => {
   }
   // What a results table, campaign or player account needs to keep from a fight.
   function summary(g) {
-    return { v: 1, finished: !!g.over, winner: g.over ? g.over.side : null, best: g.over ? g.over.best : null, turns: g.turn - 1, rules: g.rules, board: g.board,
+    return { v: 1, finished: !!g.over, winner: g.over ? g.over.side : null, best: g.over ? g.over.best : null, turns: g.turn - 1, rules: g.rules, board: g.board, ...(g.goal ? { goal: { kind: g.goal.kind, seat: g.goal.seat, why: g.over ? g.over.why : null } } : {}),
       pilots: g.planes.map(p => ({ seat: p.seat, pilot: p.pilot, type: p.type, side: p.side, score: p.score, kills: p.kills, damage: p.taken, wounded: p.wounded, fate: p.out || 'flying' })) };
   }
   // What the player in one seat may know: other planes' damage, fuel, jams and injuries are left out

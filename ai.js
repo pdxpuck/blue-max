@@ -30,7 +30,7 @@ const AI = (() => {
     return B.legal(p).ok.map(code => {
       const m = B.move(code), f = B.fly(p.q, p.r, p.h, code);
       return { ...p, q: f.q, r: f.r, h: f.h, prev: p.last, last: code, speed: m.speed, tailLetter: m.tail,
-        recovered: false, graze: null, off: f.path.some(([q, r]) => !B.onBoard(g.board, q, r)) };
+        recovered: false, graze: null, off: f.path.some(([q, r]) => !B.onBoard(g.board, q, r)), path: f.path };
     });
   }
   function fire(a, b, tail) {
@@ -58,9 +58,24 @@ const AI = (() => {
     const near = d <= 6 ? 1 : 6 / d;
     return near * (2.6 * nose - 2.6 * theirs) - Math.max(0, d - 4) * 0.35;
   }
+  // A plane with somewhere to be: how good this spot is for its scenario goal. Nothing for a plane that only has to stay alive.
+  function pull(g, p) {
+    if (g.goal.kind === 'hold') return 0;
+    const near = (s, l) => Math.min(...l.map(([q, r]) => B.dist({ q: s[0], r: s[1] }, { q, r })));
+    const left = (g.goal.spots || []).filter((s, k) => !g.goal.got.includes(k)), todo = left.filter(s => near(s, p.path || [[p.q, p.r]]) > 1);
+    const [dx, dy] = B.xy(...B.DIR[p.h]), edge = p.side === 'allied' ? 'west' : 'east';
+    if (todo.length) {
+      if (p.off) return -60;
+      const to = todo.map(s => [B.dist(p, { q: s[0], r: s[1] }), s]).sort((a, b) => a[0] - b[0])[0], [x, y] = B.xy(to[1][0] - p.q, to[1][1] - p.r), n = Math.hypot(x, y) || 1;
+      return (left.length - todo.length) * 25 - to[0] * 1.6 + (dx * x + dy * y) / n * 2.5 + Math.max(-6, room(g, p) / 2);
+    }
+    if (p.off) { const out = p.path.find(([q, r]) => !B.onBoard(g.board, q, r)); return B.edge(g.board, ...out) === edge ? 60 : -60; }
+    const c = p.q + Math.floor(p.r / 2), far = p.side === 'allied' ? c + 1 : g.board.w - c;
+    return (left.length - todo.length) * 25 - far * 1.8 + (p.side === 'allied' ? -dx : dx) * 3 - (p.r <= 1 || p.r >= g.board.h - 2 ? 4 : 0);
+  }
   // Out of fuel, engine or guns: stop circling and head for the home edge, which counts as an honorable exit.
   function solo(g, p, start) {
-    const m = B.move(p.last);
+    const m = B.move(p.last), errand = g.goal && g.goal.seat === p.seat && pull(g, p); if (errand) return errand - (m.stall ? 7 : 0);
     if (start && (start.fuel < 3 || start.engine <= 0 || (start.fwd < 1 && start.obs < 1))) {
       const c = p.q + Math.floor(p.r / 2), left = p.side === 'allied' ? c + 1 : g.board.w - c;
       const [x] = B.xy(...B.DIR[p.h]), facing = p.side === 'allied' ? -x : x;
@@ -102,6 +117,7 @@ const AI = (() => {
       const d = B.dist(p, e); let s = -d * 1.1 + position(p, e) * 0.8 + (e.smoke ? 1 : 0) + (e.spin ? 1.5 : 0) + (e.fire ? -1 : 0);
       for (const f of team) if (f !== p) { const k = B.dist(e, f); if (k <= 4 && B.ahead(e, f) > 0 && B.ahead(f, e) < 0) s += 3.5; }
       if (p.firedAt.includes(e.seat)) s += 1.5;
+      if (g.goal && g.goal.seat === e.seat) s += 4; // the plane the scenario turns on
       return s - (taken[e.seat] || 0) * 2.5 * Math.min(1, foes.length - 1);
     };
     for (const p of team.filter(p => p.pilot.kind === 'human')) { const e = foes.slice().sort((a, b) => B.dist(p, a) - B.dist(p, b))[0]; if (e) { out[p.seat] = e.seat; taken[e.seat] = 0.5; } }

@@ -25,6 +25,7 @@ section{background:var(--panel);border-radius:8px;padding:14px}
 #map{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}#zoom button{background:#262a24e6;min-width:44px;padding:0 10px}
 #zoom [aria-pressed=true]{background:var(--ink);color:#1b1e1a}
+#goal{background:#2f4b63;color:#fff;padding:6px 14px;font-size:15px;line-height:1.3}#goal[hidden]{display:none}#goal span{color:#cfe2f3;white-space:nowrap}
 #alarm{background:#a32716;color:#fff;padding:7px 14px;font-size:15.5px;line-height:1.35}#alarm[hidden]{display:none}
 #report{padding:8px 14px;border-top:1px solid var(--line);max-height:132px;overflow-y:auto;font-size:15.5px}
 #report p{margin:0 0 3px}#report h2{display:inline;margin-inline-end:10px}#report button{float:right;margin-inline-start:10px}
@@ -116,6 +117,7 @@ dialog::backdrop{background:#000a}
     <section id="stage" aria-label="Map and orders">
       <div id="mapbox"><svg id="map" role="img" aria-label="Hex map with every plane"></svg>
         <div id="zoom"><button id="zin" data-tip="Zoom in. The mouse wheel works too" aria-label="Zoom in">+</button><button id="zout" data-tip="Zoom out. The mouse wheel works too" aria-label="Zoom out">&minus;</button><button id="zfit" data-tip="Keep you, nearby planes and your possible moves in view" aria-pressed="true">Follow planes</button><button id="zall" data-tip="Show the whole board" aria-pressed="false">Whole map</button></div></div>
+      <div id="goal" hidden></div>
       <div id="alarm" role="alert" hidden></div>
       <div id="report" role="status" aria-live="polite"></div>
       <p id="why"></p>
@@ -160,7 +162,8 @@ dialog::backdrop{background:#000a}
     <li>Get behind the enemy within 3 hexes and you tail it: you see whether its next move goes left, straight or right, and shoot better. If you could tail more than one plane, you choose which.</li>
     <li>Lose all your wings, fuselage or tail and you're shot down. Lose your engine or fuel and you can only glide.</li>
     <li>Allied planes go home over the west edge, Central planes over the east. Any other edge halves your score.</li>
-    <li>A fight ends when one side has no planes left. You score a point for each turn you fly, the combat value of each shot, and 25 for a kill. Everyone who hit the plane on its last turn gets the full 25.</li>
+    <li>Some scenarios have a goal, shown under the map. The goal then decides who wins, and the fight ends as soon as it is met or lost.</li>
+    <li>Otherwise a fight ends when one side has no planes left. You score a point for each turn you fly, the combat value of each shot, and 25 for a kill. Everyone who hit the plane on its last turn gets the full 25.</li>
   </ul>
   <div class="go"><button class="main" id="helpOk">Got it</button></div>
 </dialog>

@@ -87,7 +87,7 @@ function land(b) {
 function layMap() {
   const l = land(S.game.board);
   full = { w: l.W, h: l.H };
-  $('map').innerHTML = `<g>${l.o}</g><g id="over"></g><g id="air"></g><g id="fx"></g>`;
+  $('map').innerHTML = `<g>${l.o}</g><g id="marks"></g><g id="over"></g><g id="air"></g><g id="fx"></g>`;
 }
 
 const COLOR = { me: '#1f5fa8', mate: '#2f7f86', foe: '#a32716' }, GLOW = { me: '#dcecfb', mate: '#d8f0ee', foe: '#fbe3dc' };
@@ -168,7 +168,27 @@ function tags(ps, sp) {
 }
 const gone = (p) => ['shot', 'exploded', 'pilot'].includes(p.out);
 function wreck(p) { const [x, y] = pos(p.q, p.r); return `<g transform="translate(${x} ${y})"><circle r="26" fill="#2b2520" opacity=".7"/><path d="M-14 -10L12 12M-12 13L14 -9M0 -18V16" stroke="#6b5a48" stroke-width="5"/><path d="M-6 4C-14 -10 2 -14 -1 -26C12 -14 14 -4 6 6Z" fill="#f08a2c"/></g>`; }
+// The scenario's goal as it stood in the turn on screen, or undefined.
+const goalNow = () => view === null ? S.game.goal : (S.history[view + 1] || {}).goal || S.game.goal;
+function drawMarks() {
+  const g = goalNow(); $('marks').innerHTML = !g || !g.spots ? '' : g.spots.map(([q, r], k) => { const [x, y] = pos(q, r), done = g.got.includes(k), c = done ? '#4b5a3a' : '#7a2f8f';
+    return `<g transform="translate(${x} ${y})" opacity="${done ? .75 : 1}"><circle r="${U * 1.45}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-width="4" stroke-dasharray="10 8"/><rect x="-19" y="-12" width="38" height="26" rx="5" fill="${c}"/><rect x="-8" y="-17" width="16" height="7" rx="2" fill="${c}"/><circle cy="1" r="8" fill="#fffdf0"/><circle cy="1" r="4.5" fill="${c}"/>${done ? '<path d="M-14 0l10 12L18 -16" fill="none" stroke="#fff" stroke-width="6"/>' : ''}</g>`; }).join('');
+}
+function drawGoal() {
+  const g = S.game.goal, el = $('goal'); el.hidden = !g || !!S.game.over; if (el.hidden) return;
+  const p = S.game.planes[g.seat], left = (g.spots || []).filter((_, k) => !g.got.includes(k)), c = p.q + Math.floor(p.r / 2), far = p.side === 'allied' ? c + 1 : S.game.board.w - c, n = left.length ? Math.max(0, Math.min(...left.map(([q, r]) => BM.dist(p, { q, r }))) - 1) : far;
+  const hexes = `${n} hex${n === 1 ? '' : 'es'}`, now = g.kind === 'hold' ? `Turn ${S.game.turn} of ${g.turns}.` : left.length ? `${g.got.length} of ${g.spots.length} done, nearest mark ${hexes} away.` : `${g.spots ? 'All photographed, ' : ''}${hexes} to the edge.`;
+  el.innerHTML = `<b>Goal:</b> ${Scenarios.goalText(g, S.game.planes, S.seat)} <span>${now}</span>`;
+}
+// Why the goal was met or lost, in words.
+function goalEnd() {
+  const g = S.game.goal, w = S.game.over.why; if (!g || !w || w === 'clear') return '';
+  const p = S.game.planes[g.seat], you = g.seat === S.seat, it = you ? 'You' : 'The ' + BM.P[p.type].name;
+  return { hold: `${it} held out to the end of turn ${g.turns}.`, home: `${it} made it home.`, photo: `${it} brought the pictures home.`, down: `${it} ${you ? 'were' : 'was'} shot down before the job was done.`,
+    empty: `${it} went home without all the pictures.`, left: `${it} left the fight before the job was done.` }[w];
+}
 function drawMap() {
+  drawMarks();
   const now = view === null, ps = now ? S.game.planes : S.history[view].after, sp = spots(ps), rec = S.history[now ? S.history.length - 1 : view], mine = ps[S.seat];
   let o = '';
   if ($('arcs').checked) { if (ghost && now) o += arcs({ ...mine, ...ghost }, COLOR.me); else for (const p of ps) if (!p.out && rel(p) !== 'mate') o += arcs(p, COLOR[rel(p)]); }
@@ -365,6 +385,7 @@ function ending(p, e, rec) {
     wings: fire ? `Fire ate through ${you ? 'your' : own} wings and they folded!` : `${own} wings were shot to pieces and folded!`,
     fuselage: fire ? `${own} fuselage burned through and broke apart!` : `${own} fuselage was shot to pieces and broke apart!`,
     tail: fire ? `${own} tail burned away!` : `${own} tail was shot off!` }[part] || `${name} ${you ? 'were' : 'was'} shot down!`) + by;
+  if (S.game.goal && S.game.goal.seat === p.seat && S.game.goal.kind !== 'hold' && p.out !== 'wrong') return `${name} crossed the lines and headed for home.`;
   return { wrong: `${name} strayed off the wrong edge of the map and lost half the points.`, home: `${name} limped home with honor.`, fled: `${name} broke off and ran for home.` }[p.out] || '';
 }
 function report() {
@@ -375,7 +396,7 @@ function report() {
   if (g.over && view === null) {
     const won = g.over.side === null ? 'A draw' : g.over.side === me().side ? (many() ? 'Your side wins' : 'You win') : many() ? 'The enemy wins' : `${foes()[0].pilot.name} wins`, top = g.planes[g.over.best];
     const points = many() ? `Top pilot: ${who(top)}, with ${top.score} points${top.kills ? ` and ${top.kills} kill${top.kills > 1 ? 's' : ''}` : ''}.` : `Points: ${me().score} to ${foes()[0].score}.`;
-    o += `<button id="rematch">Fly it again</button><p><h2>${won}</h2>${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
+    o += `<button id="rematch">Fly it again</button><p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
   }
   const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => s.seat === S.seat), atMe = shots.filter(s => s.target === S.seat), rest = shots.filter(s => !mine.includes(s) && !atMe.includes(s));
   if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
@@ -413,7 +434,7 @@ function drawRest() {
 function drawBursts() {
   $('bursts').innerHTML = [['0–1 hex', 1], ['2 hexes', 2], ['3 hexes', 3]].map(([l, k]) => `<label data-burst="${k}">Burst, ${l}<select id="b${k}">${[['S', 'Short'], ['M', 'Medium'], ['L', 'Long']].map(([v, n]) => `<option value="${v}"${S.bursts[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('');
 }
-function draw() { drawMap(); drawChart(); drawCards(); drawStandings(); drawLog(); drawRest(); report(); alarm(); aim(); }
+function draw() { drawMap(); drawChart(); drawCards(); drawStandings(); drawLog(); drawRest(); report(); drawGoal(); alarm(); aim(); }
 
 // ---------- Turns ----------
 // Enemies the player may tail this turn, leaving out any that would close a circle.
@@ -545,12 +566,14 @@ function drawForm() {
   $('form').innerHTML = `<div id="sizes" role="group" aria-label="Size of the fight">${[1, 2, 3, 4, 6].map(n => `<button data-size="${n}" aria-pressed="${n === size}">${n} against ${n}</button>`).join('')}</div>
   <div class="team"><h3>Your side</h3>${rows.mine.map((_, k) => row('mine', k)).join('')}<button data-add="mine" ${rows.mine.length >= MAX ? 'disabled' : ''}>Add a wingman</button></div>
   <div class="team"><h3>Enemy side</h3>${rows.foes.map((_, k) => row('foes', k)).join('')}<button data-add="foes" ${rows.foes.length >= MAX ? 'disabled' : ''}>Add an enemy</button></div>
-  <label>Fuel, all planes<select data-opt="fuel">${opt({ 1: 'Normal tank', 2: 'Double', 3: 'Triple', 4: 'Four times', 5: 'Five times' }, rows.fuel)}</select></label>
-  <label>Map size<select data-opt="board">${opt({ auto: 'Fits the fight', small: 'Small, 17 by 11', medium: 'Medium, 23 by 15', large: 'Large, 29 by 19' }, rows.board)}</select></label>
+  <label>Fuel, all planes<select data-opt="fuel">${opt(TANKS, rows.fuel)}</select></label>
+  <label>Map size<select data-opt="board">${opt({ auto: 'Fits the fight', ...SIZES }, rows.board)}</select></label>
   <label style="grid-column:1/-1">Rules<select data-opt="rules">${opt(RULES, rows.rules)}</select></label>`;
 }
 // The scenario list. pickS holds the chosen scenario, the plane you fly in it, and your settings.
-let pickS = { id: Scenarios.LIST[0].id, seat: 0, skill: '', rules: 'advanced' }, kind = 'scenario';
+const TANKS = { 1: 'Normal tank', 2: 'Double', 3: 'Triple', 4: 'Four times', 5: 'Five times' }, SIZES = { small: 'Small, 17 by 11', medium: 'Medium, 23 by 15', large: 'Large, 29 by 19', huge: 'Very large, 37 by 25' };
+const own = (s) => ({ id: s.id, seat: s.lead || 0, fuel: s.fuel, board: s.board });
+let pickS = { ...own(Scenarios.LIST[0]), skill: '', rules: 'advanced' }, kind = 'scenario';
 const count = (types) => list([...new Set(types)].map(t => { const n = types.filter(x => x === t).length; return (n > 1 ? n + ' × ' : '') + BM.P[t].name; }));
 function drawScenes() {
   const opt = (m, sel) => m.map(([k, n]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${n}</option>`).join('');
@@ -558,11 +581,13 @@ function drawScenes() {
     const on = s.id === pickS.id, all = Scenarios.types(s), n = s.allied.length;
     const seats = (from, to) => all.map((t, i) => [i, t]).filter(([i, t]) => i >= from && i < to && all.indexOf(t, from) === i).map(([i, t]) => [i, BM.P[t].name]);
     return `<button class="scene" data-scene="${s.id}" aria-pressed="${on}">${s.name}<small>${s.date}, ${n} against ${s.central.length}</small></button>${!on ? '' : `<div class="brief"><p>${s.story}</p>${s.past ? `<p class="past">${s.past}</p>` : ''}
-      <p><b>Allied:</b> ${count(s.allied)}<br><b>Central:</b> ${count(s.central)}</p><div class="picks">
+      <p><b>Allied:</b> ${count(s.allied)}<br><b>Central:</b> ${count(s.central)}<br><b>Goal:</b> ${Scenarios.goalText(s.goal, Scenarios.setup(s).planes, pickS.seat)}</p><div class="picks">
       <label>You fly<select data-pick="seat"><optgroup label="Allied">${opt(seats(0, n), pickS.seat)}</optgroup><optgroup label="Central">${opt(seats(n, all.length), pickS.seat)}</optgroup></select></label>
       <label>Other pilots<select data-pick="skill">${opt([['', 'As the scenario sets them'], ...Object.entries(LEVELS).map(([k, v]) => [k, `All ${v.toLowerCase()}s`])], pickS.skill)}</select></label>
-      <label>Rules<select data-pick="rules">${opt(Object.entries(RULES), pickS.rules)}</select></label></div>
-      <p class="odds">${pickS.skill ? '' : `<b>${Scenarios.chances(s, pickS.seat)}</b> for your side, going by test fights between computer pilots.`}</p></div>`}`;
+      <label>Rules<select data-pick="rules">${opt(Object.entries(RULES), pickS.rules)}</select></label>
+      <label>Fuel, all planes<select data-pick="fuel">${opt(Object.entries(TANKS), pickS.fuel)}</select></label>
+      <label>Map size<select data-pick="board">${opt(Scenarios.boards(s).map(b => [b, SIZES[b]]), pickS.board)}</select></label></div>
+      <p class="odds">${pickS.skill || pickS.fuel !== s.fuel || pickS.board !== s.board ? 'The difficulty rating only fits the scenario\'s own pilots, fuel and map.' : `<b>${Scenarios.chances(s, pickS.seat)}</b> for your side, going by test fights between computer pilots.`}</p></div>`}`;
   }).join('');
 }
 function showKind(k) {
@@ -572,10 +597,10 @@ function showKind(k) {
 }
 $('kind').addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) showKind(b.dataset.kind); });
 $('scenes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-scene]'); if (!b || b.dataset.scene === pickS.id) return; pickS.id = b.dataset.scene; pickS.seat = Scenarios.get(pickS.id).lead || 0;
+  const b = e.target.closest('[data-scene]'); if (!b || b.dataset.scene === pickS.id) return; Object.assign(pickS, own(Scenarios.get(b.dataset.scene)));
   drawScenes(); const a = $('scenes').querySelector(`[data-scene="${pickS.id}"]`); a.focus({ preventScroll: true }); a.scrollIntoView({ block: 'nearest' }); a.nextElementSibling.scrollIntoView({ block: 'nearest' });
 });
-$('scenes').addEventListener('change', (e) => { const k = e.target.dataset.pick; if (!k) return; pickS[k] = k === 'seat' ? +e.target.value : e.target.value; drawScenes(); $('scenes').querySelector(`[data-pick="${k}"]`).focus(); });
+$('scenes').addEventListener('change', (e) => { const k = e.target.dataset.pick; if (!k) return; pickS[k] = k === 'seat' || k === 'fuel' ? +e.target.value : e.target.value; drawScenes(); $('scenes').querySelector(`[data-pick="${k}"]`).focus(); });
 function resize(t, n) {
   const l = rows[t], side = t === 'mine' ? BM.P[rows.mine[0].type].side : other(BM.P[rows.mine[0].type].side);
   while (l.length > n) l.pop();
@@ -584,7 +609,7 @@ function resize(t, n) {
 $('newBtn').onclick = () => {
   const s = S.setup, side = s.planes[S.seat].side, pick = (p) => ({ type: p.type, level: p.pilot.level });
   rows = { mine: [pick(s.planes[S.seat]), ...s.planes.filter((p, i) => p.side === side && i !== S.seat).map(pick)], foes: s.planes.filter(p => p.side !== side).map(pick), fuel: s.fuel, rules: s.rules, board: s.board || 'auto' };
-  if (Scenarios.get(s.scenario)) pickS = { id: s.scenario, seat: S.seat, skill: s.skill || '', rules: s.rules };
+  if (Scenarios.get(s.scenario)) pickS = { id: s.scenario, seat: S.seat, skill: s.skill || '', rules: s.rules, fuel: s.goal || !Scenarios.get(s.scenario).goal ? s.fuel : Scenarios.get(s.scenario).fuel, board: Scenarios.boards(Scenarios.get(s.scenario)).includes(s.board) ? s.board : Scenarios.get(s.scenario).board };
   showKind(s.scenario === null ? 'own' : 'scenario'); $('setup').showModal();
   if (kind === 'scenario') $('scenes').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest' });
 };
@@ -623,7 +648,7 @@ $('bugCopy').onclick = async () => {
 $('bugClose').onclick = () => $('bug').close();
 $('start').onclick = () => {
   $('setup').close();
-  if (kind === 'scenario') return begin({ ...Scenarios.setup(Scenarios.get(pickS.id), pickS.seat, { rules: pickS.rules, skill: pickS.skill || null }), skill: pickS.skill });
+  if (kind === 'scenario') return begin({ ...Scenarios.setup(Scenarios.get(pickS.id), pickS.seat, { rules: pickS.rules, fuel: pickS.fuel, board: pickS.board, skill: pickS.skill || null }), skill: pickS.skill });
   const side = BM.P[rows.mine[0].type].side, ai = (s) => (r) => ({ type: r.type, side: s, pilot: { kind: 'ai', level: r.level || 'veteran' } });
   begin({ scenario: null, rules: rows.rules, fuel: rows.fuel, board: rows.board === 'auto' ? undefined : rows.board, planes: [{ type: rows.mine[0].type, side, pilot: { id: 'me', name: 'You', kind: 'human' } }, ...rows.mine.slice(1).map(ai(side)), ...rows.foes.map(ai(other(side)))] });
 };

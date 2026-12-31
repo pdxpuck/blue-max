@@ -8,7 +8,7 @@ R.unpack(fs.readFileSync(process.argv[2], 'utf8')).then((raw) => {
   for (const t of s.history) {
     console.log(`\nTurn ${t.turn}`); const name = (i) => nm(t.after[i]);
     if (t.rng !== undefined) { // newer reports keep the dice, so the whole turn can be flown again
-      sure++; const again = B.resolve({ ...s.game, over: null, turn: t.turn, rng: t.rng, planes: t.before }, t.orders).record;
+      sure++; const again = B.resolve({ ...s.game, over: null, turn: t.turn, rng: t.rng, planes: t.before, ...(t.goal ? { goal: t.goal } : {}) }, t.orders).record;
       if (!same(again, t)) { bad++; console.log('  <-- FLYING THIS TURN AGAIN GIVES A DIFFERENT RESULT'); }
     }
     t.before.forEach((p, i) => {
