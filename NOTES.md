@@ -46,6 +46,21 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Fights saved before goals existed keep their old settings and have no goal.
 - Not done yet: choosing your own starting hex, real aces in the pilot seats.
 
+## Campaign plan (not started, waiting for JT's go-ahead)
+- Raised by JT: does a downed pilot die, or can they walk away from a crash?
+- The BGG Excel game's campaign is no help here: a pilot shot down, crashed or captured is always replaced by a new one with no experience.
+  It does treat a plane that can't get off the enemy side as landed there and the pilot as captured.
+- Idea to decide on: roll for each downed pilot after the fight. The cause comes from the plane's fate in summary().
+  Fuel tank explosion or pilot killed: dead. Wings, fuselage or tail gone, or burned: usually dead, sometimes wounded.
+  Out of fuel or engine dead and glided down: usually walks away. Side of the map decides captured or home: the west half is Allied, the east Central.
+  The flat rules inside a fight don't change.
+- From JT: being out can be a delay instead of an end. A wounded pilot spends time in hospital, and a captured pilot may
+  escape, and either one is unavailable for part of the campaign. To decide: how long each lasts, the chance of escape, and who you fly meanwhile.
+  For this each campaign pilot needs a status (fit, hospital, prisoner, dead) and the campaign date they are back.
+- The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
+- Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
+- Other ideas from the Excel game: rookies can't tail until they gain experience, aces choose special skills, new planes go to the best pilots.
+
 ## Rule questions from playtesting
 - Gliding has no time limit in the flat rules. JT chose to keep the rules as they are, without a forced-landing
   house rule, and to consider tweaks as playtesting goes on (2026-12-30).
@@ -57,7 +72,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   sense. Nothing to do on this yet.
 
 ## Idea from JT: real aces (2026-12-30, not started)
-- Fill encounters with real WWI aces instead of the invented names in duel/ui.js (NAMES).
+- Fill encounters with real WWI aces instead of the invented names in names.js.
 - Random by default; chosen on purpose for fixed scenarios and campaign play.
 - Each ace could have a fixed skill and tendencies. The AI already has skill (rookie, veteran, ace)
   and style (aggressive, balanced, cautious), so an ace can start as a name, side, planes flown, skill and style.

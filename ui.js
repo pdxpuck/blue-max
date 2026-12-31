@@ -11,9 +11,6 @@ const LOOK = { // upper wing, fuselage, tail
   DV7: ['#56708c', '#e9e4d4', '#e9e4d4'], HAL: ['#8a7f9c', '#6f7d62', '#d6cfb8'], PF3: ['#b9bfc2', '#a9b0b4', '#e6e6e0'],
   P12: ['#5f7f6c', '#a05a3c', '#e9e2cf'], SS1: ['#b8b196', '#a49d82', '#ded8c2'], SS3: ['#6c6f92', '#b8a26a', '#f0ead8'], SS4: ['#47536b', '#d8d4c8', '#c8321f'],
 };
-const NAMES = {
-  allied: ['Lt. Ashworth', 'Capt. Merrick', 'Sgt. Duvallier', 'Lt. Pembry', 'Lt. Hargrove', 'Capt. Lindqvist', 'Adj. Marchand', 'Lt. Tolliver', 'Sgt. Beaumont', 'Lt. Wexcombe'],
-  central: ['Ltn. Brandauer', 'Oblt. Kessling', 'Vfw. Rohrmann', 'Ltn. Steinhoff', 'Uffz. Dornfeld', 'Ltn. Weidlich', 'Oblt. Hallgarten', 'Vfw. Trautwein', 'Ltn. Ebersold', 'Ltn. Falkenrath'] };
 const LEVELS = { rookie: 'Rookie', veteran: 'Veteran', ace: 'Ace' };
 const RULES = { simplified: 'Simplified: no tailing, open damage', standard: 'Standard: adds tailing, hidden damage', advanced: 'Advanced: adds special damage', nokills: 'Advanced, no instant kills' };
 let full = { w: 1, h: 1 }, cam = null, mode = 'fit', camRaf = 0;
@@ -480,8 +477,9 @@ function play(rec, then) {
 }
 // Names and flying styles are dealt out fresh for each fight. A setup that already names its pilots keeps them.
 function crew(setup) {
-  const pool = { allied: NAMES.allied.slice(), central: NAMES.central.slice() }, st = Object.keys(AI.STYLES), draw = (l) => l.splice(Math.floor(Math.random() * l.length), 1)[0];
-  return setup.planes.map(p => p.pilot.kind === 'human' || p.pilot.fixed ? p : { ...p, pilot: { ...p.pilot, id: null, name: draw(pool[p.side]), style: st[Math.floor(Math.random() * st.length)] } });
+  const st = Object.keys(AI.STYLES), ps = setup.planes, { names, recent } = Names.deal(ps.map(p => p.type), ps.map(p => p.side === 'allied'), Store.recentNames());
+  Store.keepNames(recent);
+  return ps.map((p, i) => p.pilot.kind === 'human' || p.pilot.fixed ? p : { ...p, pilot: { ...p.pilot, id: null, name: names[i], style: st[Math.floor(Math.random() * st.length)] } });
 }
 function begin(setup) {
   cancelAnimationFrame(raf); busy = false; view = null; ghost = null; if (mode === 'hand') setMode0();

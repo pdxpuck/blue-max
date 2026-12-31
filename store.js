@@ -32,6 +32,9 @@ const Store = (() => {
   }
   function load() { try { return upgrade(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...Pack.slim(s), draft: s.draft })); } catch (e) {} }
-  return { load, save, upgrade };
+  // Surnames from the last few fights, so the same pilots don't keep turning up.
+  function recentNames() { try { const l = JSON.parse(localStorage.getItem(KEY + '-names')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function keepNames(l) { try { localStorage.setItem(KEY + '-names', JSON.stringify(l)); } catch (e) {} }
+  return { load, save, upgrade, recentNames, keepNames };
 })();
 if (typeof module !== 'undefined') module.exports = Store;

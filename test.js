@@ -79,6 +79,15 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const v = B.viewFor(g, 0); assert(!('rng' in v) && !('engine' in v.planes[1]) && !('jamF' in v.planes[1]) && v.planes[0].engine === 6); assert.equal(B.viewFor({ ...g, rules: 'simplified' }, 0).planes[1].engine, 2);
 }
 
+{ // Pilot names: surnames are unique across every list, never repeat in a fight, and stay away for several fights.
+  const N = require('./names.js'), every = Object.values(N.LISTS).flatMap(l => l.names), last = (n) => n.split(' ').pop(); assert.equal(new Set(every).size, every.length); assert(every.length > 200);
+  const d = B.dice(5), types = ['SE5', 'CAM', 'S13', 'N28', 'SP7', 'DR1', 'DV7', 'AL5', 'PF3', 'SS3']; let recent = [];
+  for (let k = 0; k < 300; k++) {
+    const r = N.deal(types, types.map(t => side(t) === 'allied'), recent, d.next), l = r.names.map(last); assert.equal(new Set(l).size, types.length); assert(!l.some(n => recent.slice(-40).includes(n)));
+    assert(N.LISTS.american.names.includes(l[3])); assert(l.slice(5).every(n => N.LISTS.german.names.includes(n))); recent = r.recent; assert(recent.length <= 60);
+  }
+  const nine = N.deal(Array(9).fill('N28'), Array(9).fill(true), N.LISTS.american.names.slice(), d.next).names; assert.equal(new Set(nine.map(last)).size, 9);
+}
 { // Scenarios: planes exist, belong to their side, were at the front by then, and start on separate hexes on the map.
   const Sc = require('./scenarios.js'), months = 'January February March April May June July August September October November December'.split(' '); assert.equal(Sc.LIST.length, 12); assert.equal(new Set(Sc.LIST.map(s => s.id)).size, 12);
   for (const s of Sc.LIST) {
