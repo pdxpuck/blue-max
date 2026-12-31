@@ -135,7 +135,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Upright tablets: map, Commit and nearly the whole chart on one screen. Sideways tablets use the desktop layout.
 - Checked by touch in emulated iPhone, small phone and iPad sizes in Chromium. Not yet on a real iPhone, where Safari can differ.
 
-### Accounts (built 2026-12-31 on the branch `accounts`, not live until JT's Supabase and Google settings exist)
+### Accounts (built 2026-12-31, live from v1.5.1 behind the private link, the site's address with #account at the end)
 - JT's requirements: players choose their own account name, an email address is never used or shown as the name, staying signed in takes no effort. JT turned down a campaign backup file.
 - online/setup.sql is the whole database: `players` (id and chosen name, nothing else) and `saves` (campaign with its mission, fight with the last difficulty, battles). JT pastes it into the SQL Editor; it can be run again.
   Row rules let a signed-in player reach only their own rows, guests reach nothing. The game only calls my_account, get_save, put_save, choose_name and delete_my_account.
@@ -148,6 +148,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - auth-lib.js is Supabase's own sign-in code, made by tools/vendor.js. It adds about 33 KB to the download.
 - Tests: `node online/test.js` attacks the rules through real PostgreSQL, PostgREST and Supabase's sign-in server, with online/fake.js in place of Google. online/stack.sh shows how these were started (paths are from the test machine).
   Turning the row rules off makes it fail, so it does test them. A browser run with two devices covered signing in, carrying on a mission, offline play, clashes, two people on one device, signing out and deleting.
+- To open it to everybody: `open: true` in online.js, a version 1.6.0 entry that says so, and Google's app moved out of Testing.
 - Not tested: JT's real project and Google's own pages.
 - Setting up: Google stays in Testing at first, where only listed test users can sign in (up to 100). Opening it to everybody needs a home page and a privacy policy page on Google's form. Google shows the game's name only after checking the brand, which needs JT's own domain.
 - Later: an emailed code as a second way to sign in, Discord possible. Skip passwords, Apple and Facebook. Google sign-in doesn't work inside some apps' built-in browsers.
