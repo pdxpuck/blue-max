@@ -32,7 +32,7 @@ button:disabled{opacity:.4;cursor:default}
 #home footer{color:var(--dim);font-size:14px}#home footer a{color:var(--blue)}#home footer p{margin:0 0 6px}#home .studio{font-size:16px}#home .studio a{font:600 22px 'Barlow Condensed',Barlow,sans-serif;color:var(--ink);margin-inline-end:8px}
 #replaces{margin:0 0 10px;color:var(--warn);font-size:15px}
 @media(max-width:640px){#menu button{grid-column:1/-1}#menu .big{font-size:22px;padding:14px;min-height:0}#sky{height:250px;width:560px;left:auto;right:-30px}#menu .big small{font-size:15px}#hero{height:auto;min-height:0;padding:165px 0 20px;border-radius:0}#hero::after{background:linear-gradient(180deg,#1b1e1a00 0,#1b1e1a22 120px,#1b1e1a 215px)}.pitch{position:relative;inset:auto;margin:0 16px}.pitch p{font-size:17px}}
-.ver{min-width:44px;padding:0 6px;background:none;border-color:transparent;color:var(--dim);font-size:15px}header .ver{margin-inline-start:-14px}.newer{background:var(--warn);border-color:var(--warn);color:#1b1e1a}.newer[hidden]{display:none}.vers{position:absolute;z-index:2;top:10px;right:12px;display:flex;gap:6px}.vers .ver{background:#1b1e1acc;color:var(--ink);padding:0 12px}#newsList{margin:12px 0}#newsList ul{margin:4px 0 16px;padding-inline-start:20px}#newsList li{margin-bottom:6px}
+.ver{min-width:44px;padding:0 6px;background:none;border-color:transparent;color:var(--dim);font-size:15px}header .ver{margin-inline-start:-14px}.newer{background:var(--warn);border-color:var(--warn);color:#1b1e1a}.newer[hidden],#aimBtn[hidden]{display:none}.vers{position:absolute;z-index:2;top:10px;right:12px;display:flex;gap:6px}.vers .ver{background:#1b1e1acc;color:var(--ink);padding:0 12px}#newsList{margin:12px 0}#newsList ul{margin:4px 0 16px;padding-inline-start:20px}#newsList li{margin-bottom:6px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px}
 #status{flex:1 1 240px;font-weight:600;color:var(--warn)}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 16px 32px}
@@ -89,7 +89,8 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 #btSaid{color:var(--warn);margin:6px 0;min-height:22px}.battle{border-top:1px solid var(--line);padding:12px 0}.battle p{margin:6px 0 8px;color:var(--dim);font-size:15px}.battle label{display:grid;gap:3px;font-size:14px;color:var(--dim)}.battle input{font:600 17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:44px;width:100%;box-sizing:border-box}.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{padding:0 16px}.share{margin-top:12px;padding:12px;background:var(--bg);border-radius:8px}.share .acts{margin-top:8px}.file{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-weight:600;cursor:pointer;margin-inline-end:auto}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font-size:0}.file:focus-within{outline:3px solid var(--warn)}
 dialog::backdrop{background:#000a}
 #rulesNow{color:var(--dim);font-size:15px;align-self:center}
-@media(max-width:480px){#rulesNow{flex-basis:100%}header{gap:8px}header h1{flex:1 1 auto}header button{padding-inline:9px;font-size:15px}}
+#aimText{margin:10px 0}#aimText h3{margin-top:14px;font-size:19px}#aimText p{margin:4px 0 10px}#aimText .past{color:var(--dim);font-size:15px}
+@media(max-width:480px){.more{display:none}#rulesNow{flex-basis:100%}header{gap:8px}header h1{flex:1 1 auto}header button{padding-inline:9px;font-size:15px}}
 #form{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
 #form>div{display:grid;gap:12px;align-content:start}#form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}#form select{width:100%}
 .unit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 44px;gap:8px;align-items:end}.unit label:only-child{grid-column:1/-1}.unit select{padding:0 6px}.unit button{padding:0;font-size:20px}
@@ -138,8 +139,8 @@ dialog::backdrop{background:#000a}
 <header>
   <h1>Blue Max</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button id="homeBtn" data-tip="Back to the start page. Your fight is saved">Main menu</button>
   <div id="status" role="status" aria-live="polite"></div>
-  <span id="rulesNow"></span><button id="helpBtn" data-tip="The rules in brief">How to play</button>
-  <button id="bugBtn" data-tip="Tell us what went wrong and include this duel">Report a problem</button>
+  <span id="rulesNow"></span><button id="aimBtn" data-tip="What this fight is about and how to win it">Objective</button><button id="helpBtn" data-tip="The rules in brief">How to play</button>
+  <button id="bugBtn" data-tip="Tell us what went wrong and include this duel">Report<span class="more"> a problem</span></button>
   <button id="newBtn" data-tip="Choose planes, wingmen, enemies, fuel and rules">New fight</button>
 </header>
 <main>
@@ -187,6 +188,10 @@ dialog::backdrop{background:#000a}
   <p id="btSaid" role="status" aria-live="polite"></p>
   <div id="btList"></div>
   <div class="go"><label class="file">Open a shared battle file<input type="file" id="btFile" accept=".txt,text/plain"></label><button class="main" id="btClose">Close</button></div>
+</dialog>
+<dialog id="aim" aria-labelledby="aimT">
+  <h2 id="aimT"></h2><div id="aimText"></div>
+  <div class="go"><button id="aimOk">Close</button></div>
 </dialog>
 <dialog id="news" aria-labelledby="newsT">
   <h2 id="newsT">What's new</h2><div id="newsList"></div>

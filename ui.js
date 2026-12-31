@@ -206,12 +206,29 @@ function drawMarks() {
   const g = goalNow(); $('marks').innerHTML = !g || !g.spots ? '' : g.spots.map(([q, r], k) => { const [x, y] = pos(q, r), done = g.got.includes(k), c = done ? '#4b5a3a' : '#7a2f8f';
     return `<g transform="translate(${x} ${y})" opacity="${done ? .75 : 1}"><circle r="${U * 1.45}" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-width="4" stroke-dasharray="10 8"/><rect x="-19" y="-12" width="38" height="26" rx="5" fill="${c}"/><rect x="-8" y="-17" width="16" height="7" rx="2" fill="${c}"/><circle cy="1" r="8" fill="#fffdf0"/><circle cy="1" r="4.5" fill="${c}"/>${done ? '<path d="M-14 0l10 12L18 -16" fill="none" stroke="#fff" stroke-width="6"/>' : ''}</g>`; }).join('');
 }
+// How far along the goal is now.
+function progress() {
+  const g = S.game.goal, p = S.game.planes[g.seat], left = (g.spots || []).filter((_, k) => !g.got.includes(k)), c = p.q + Math.floor(p.r / 2), far = p.side === 'allied' ? c + 1 : S.game.board.w - c, n = left.length ? Math.max(0, Math.min(...left.map(([q, r]) => BM.dist(p, { q, r }))) - 1) : far;
+  const hexes = `${n} hex${n === 1 ? '' : 'es'}`, now = g.kind === 'hold' ? `Turn ${Math.min(S.game.turn, g.turns)} of ${g.turns}.` : left.length ? `${g.got.length} of ${g.spots.length} done, nearest mark ${hexes} away.` : `${g.spots ? 'All photographed, ' : ''}${hexes} to the edge.`;
+  return now;
+}
 function drawGoal() {
   const g = S.game.goal, el = $('goal'); el.hidden = !g || !!S.game.over; if (el.hidden) return;
-  const p = S.game.planes[g.seat], left = (g.spots || []).filter((_, k) => !g.got.includes(k)), c = p.q + Math.floor(p.r / 2), far = p.side === 'allied' ? c + 1 : S.game.board.w - c, n = left.length ? Math.max(0, Math.min(...left.map(([q, r]) => BM.dist(p, { q, r }))) - 1) : far;
-  const hexes = `${n} hex${n === 1 ? '' : 'es'}`, now = g.kind === 'hold' ? `Turn ${S.game.turn} of ${g.turns}.` : left.length ? `${g.got.length} of ${g.spots.length} done, nearest mark ${hexes} away.` : `${g.spots ? 'All photographed, ' : ''}${hexes} to the edge.`;
-  el.innerHTML = `<b>Goal:</b> ${Scenarios.goalText(g, S.game.planes, S.seat)} <span>${now}</span>`;
+  el.innerHTML = `<b>Goal:</b> ${Scenarios.goalText(g, S.game.planes, S.seat)} <span>${progress()}</span>`;
 }
+// The story of this fight, or null for one the player built. A campaign mission brings its own.
+const story = () => S.setup.brief || Scenarios.get(S.setup.scenario);
+// What the fight is about, how to win it, and how it stands.
+function openAim() {
+  const g = S.game.goal, s = story(), over = S.game.over, mine = me().side, up = (side) => S.game.planes.filter(p => p.side === side && !p.out).length, a = up(mine), b = up(mine === 'allied' ? 'central' : 'allied'), planes = (n) => `${n} plane${n === 1 ? '' : 's'}`;
+  $('aimT').textContent = s ? s.name : many() ? 'Your own fight' : 'A duel';
+  const win = g ? Scenarios.goalText(g, S.game.planes, S.seat) + (g.seat === S.seat || g.kind === 'hold' || S.game.planes[g.seat].side === mine ? '' : ' You also win if it leaves the fight before the job is done.')
+    : many() ? 'Be the last side with planes in the air. If nobody is left on either side, the side with more points wins.' : 'Shoot the enemy down. If a plane leaves the map instead, the pilot with more points wins.';
+  $('aimText').innerHTML = `${s ? `<p>${s.date}. ${s.story}</p>${s.past ? `<p class="past">${s.past}</p>` : ''}` : ''}<h3>How to win</h3><p>${win}</p>
+    <h3>${over ? 'How it ended' : 'How it stands'}</h3><p>${over ? over.side === null ? 'It was a draw.' : over.side === mine ? 'Your side won.' : 'The enemy won.' : `${g ? progress() + ' ' : `Turn ${S.game.turn}. `}Your side has ${planes(a)} in the air, the enemy ${b}.${many() ? '' : ` Points: ${me().score} to ${foes()[0].score}.`}`}</p>`;
+  $('aim').showModal();
+}
+$('aimBtn').onclick = openAim; $('aimOk').onclick = () => $('aim').close();
 // Why the goal was met or lost, in words.
 function goalEnd() {
   const g = S.game.goal, w = S.game.over.why; if (!g || !w || w === 'clear') return '';
@@ -513,7 +530,7 @@ function alarm() {
   el.innerHTML = a.map(x => `<div>${x}</div>`).join(''); el.hidden = !a.length;
 }
 function drawRest() {
-  const scene = Scenarios.get(S.setup.scenario); $('rulesNow').textContent = S.setup.tutorial ? 'Tutorial' : (scene ? scene.name + '. ' : '') + 'Rules: ' + RULES[S.game.rules].split(':')[0];
+  const scene = story(); $('aimBtn').hidden = !!S.setup.tutorial; $('rulesNow').textContent = S.setup.tutorial ? 'Tutorial' : (scene ? scene.name + '. ' : '') + 'Rules: ' + RULES[S.game.rules].split(':')[0];
   const n = S.history.length, at = view === null ? n : view + 1, g = S.game;
   $('first').disabled = $('back').disabled = busy || at <= 1; $('fwd').disabled = $('live').disabled = busy || view === null; $('again').disabled = busy || !n;
   $('when').textContent = !n ? 'No turns flown yet' : view === null ? `After turn ${n}` : `Looking back at turn ${at} of ${n}`;

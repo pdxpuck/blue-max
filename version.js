@@ -4,6 +4,7 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '0.9.1', what: ['An Objective button during a fight shows the story, how to win and how the fight stands.'] },
     { v: '0.9.0', what: ['The game now has version numbers. You see this one on every screen and in problem reports, and the game tells you when a newer one is out.',
       '33 real aces to meet, pick by name or fly as, with their own flying styles and paint. One of them is only ever an enemy.',
       'Save up to five finished battles, watch them again and share them.', 'Choose where you start, in your own area or anywhere on the map.', 'A start page and a guided first duel.', 'Smoke and fire are easier to tell from the woods below.'] },
