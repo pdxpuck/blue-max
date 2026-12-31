@@ -211,6 +211,15 @@ Not in yet: choosing your own starting hex (planned with scenarios).
   In First Patrol test fights, time spent pointing away while far off fell from 21% to 4%. All won values were measured again (400 fights each).
   The Long Way Home fell from 20 to 15 (now rated Very hard) and The Last Patrol from 40 to 31 (now Hard); no scenario was changed.
 
+### Wingmen flying together (JT's idea, 2026-12-31, for later, not started)
+- JT: flying together is generally safer than spreading out, so it should weigh in on the computer pilots' next moves.
+- JT: tailing applies to friends too, any plane you are behind, and is a way to coordinate with no real communication.
+  The online rules agree: a pilot may tail all eligible friendly planes, but only one enemy a turn. canTail() in engine.js refuses friends, so this is a gap.
+- Check against JT's rules PDF when this is picked up:
+  - Formation flying: same hex and facing, sharing the leader's maneuver.
+  - Teammates may not plan maneuvers together. Our computer teammates read each other's plans in choose() (info.plans).
+  - Circles of tailing are allowed with a die roll. We don't allow them (closesCircle).
+
 ## Ready for accounts, records and campaigns (JT, 2026-12-30: "Don't design us into a hole")
 - A fight is plain data: setup, dice seed and orders. The same three always give the same fight, so a server can
   check a result by flying it again.
