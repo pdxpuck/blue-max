@@ -16,11 +16,30 @@ const HQ = (() => {
       <div class="picks"><label>Your pilot's name<input data-new="name" maxlength="28" value="${esc(f.name)}" autocomplete="off"></label>
       <label>You fly for<select data-new="service">${opt(Object.entries(C.STARTS).filter(([k]) => !again || C.choices(k, now).some(id => C.active(id, now))).map(([k, s]) => [k, s.name]), f.service)}</select></label>
       ${again ? '' : `<label>The campaign starts in<select data-new="from">${opt(C.STARTS[f.service].starts.map(m => [m, start(m)]), f.from)}</select></label>`}
-      <label>Squadron<select data-new="squad">${opt(squads.map(id => [id, `${name(C.squadName(id, now))}, ${PLANES[C.squadType(id, now)].name}`]), f.squad)}</select></label>
+      <label>Squadron<select data-new="squad">${opt(squads.map(id => [id, `${name(C.squadName(id, now))}${C.SQUADS[id].group ? ` of ${C.SQUADS[id].group}` : ''}, ${PLANES[C.squadType(id, now)].name}`]), f.squad)}</select></label>
       <label>Rules<select data-new="rules">${opt(Object.entries(RULES), f.rules)}</select></label></div>
       <p class="hint">A dead pilot stays dead. You can break off a fight by leaving over your own edge of the map: you keep your points and get home. "Advanced, no instant kills" is a gentler choice.</p>
-      <div class="joins">${picture(type, C.SQUADS[f.squad].service === 'german' ? 'central' : 'allied')}<p><b>${name(C.squadName(f.squad, now))}</b> flies the ${PLANES[type].name}. ${aces.length ? `You would fly beside ${aces.length > 1 ? aces.slice(0, -1).join(', ') + ' and ' + aces[aces.length - 1] : aces[0]}.` : 'No famous names there yet.'}${f.service === 'american' && now < '1918-04' ? ' In April 1918 you move to the 94th Aero Squadron.' : ''}</p></div>
+      <div class="joins">${picture(type, C.SQUADS[f.squad].service === 'german' ? 'central' : 'allied')}<p><b>${name(C.squadName(f.squad, now))}</b> flies the ${PLANES[type].name}. ${C.SQUADS[f.squad].note ? C.SQUADS[f.squad].note + ' ' : ''}${aces.length ? `You would fly beside ${aces.length > 1 ? aces.slice(0, -1).join(', ') + ' and ' + aces[aces.length - 1] : aces[0]}.` : 'No real aces fly there yet.'}${f.service === 'american' && now < '1918-04' ? ' In April 1918 you move to the 94th Aero Squadron.' : ''}</p></div>
       <div class="go"><button class="main" data-hq="${again ? 'enlist' : 'start'}">${again ? 'Report for duty' : 'Start the campaign'}</button></div></section>`;
+  }
+
+  // ---------- Medals ----------
+  // Small drawings: a ribbon and a cross or star. count: how many of the same one.
+  function medal(id, small) {
+    const x = C.MEDALS[id], r = x.ribbon || [], w = 16 / (r.length || 1), at = (n, a, b) => Array.from({ length: n * 2 }, (_, k) => { const t = Math.PI * k / n - Math.PI / 2, q = k % 2 ? b : a; return `${(20 + q * Math.cos(t)).toFixed(1)},${(34 + q * Math.sin(t)).toFixed(1)}`; }).join(' ');
+    const arm = x.shape === 'malta' ? 'M20 34L14 20L20 23L26 20Z' : 'M18 34Q18 26 13 21H27Q22 26 22 34Z';
+    const body = x.shape === 'star' ? `<polygon points="${at(5, 14, 6)}" fill="${x.metal}" stroke="#0008"/>` : `<g fill="${x.metal}" stroke="${x.shape === 'malta' ? '#d8b24a' : '#cfd2d4'}" stroke-width="1">${[0, 90, 180, 270].map(t => `<path d="${arm}" transform="rotate(${t} 20 34)"/>`).join('')}</g><circle cx="20" cy="34" r="2.6" fill="${x.metal}"/>`;
+    return `<svg viewBox="4 0 32 50" width="${small ? 13 : 38}" height="${small ? 20 : 59}" aria-hidden="true">${r.map((k, i) => `<rect x="${(12 + i * w).toFixed(2)}" y="1" width="${(w + .1).toFixed(2)}" height="19" fill="${k}"/>`).join('')}${body}</svg>`;
+  }
+  function medals(c, e) {
+    const l = e.medals || [], ids = [...new Set(l.map(x => x.id))], next = C.award(e, C.month(c.day)), plus = (id) => { const x = C.MEDALS[id], n = l.filter(q => q.id === id).length - 1; return n ? ` with ${n > 1 ? n + ' ' + x.more + 's' : (x.more[0] === 'o' ? 'an ' : 'a ') + x.more}` : ''; };
+    return `<h3>Medals</h3>${ids.length ? `<ul class="medals">${ids.map(id => `<li>${medal(id)}<span>${C.MEDALS[id].name}${plus(id)}<small>${C.say(l.filter(q => q.id === id).pop().day)}</small></span></li>`).join('')}</ul>` : ''}${next && !c.over && e.status !== 'dead' ? `<p class="hint">${ids.length ? 'Next' : 'None yet. The first'}: ${C.medalName(next.id, ids.includes(next.id))}, ${next.need > e.kills ? `at ${wins(next.need)}` : 'with your next victory'}.</p>` : ''}`;
+  }
+  // Another squadron would like to have you.
+  function offer(c) {
+    const o = c.offer; if (!o || c.over || C.me(c).status !== 'fit' || c.flying !== c.me) return ''; const m = C.month(c.day), l = C.names(c, o.squad), by = l.find(e => e.id === o.by);
+    return `<section class="offer"><h2>An offer from ${esc(C.squadName(o.squad, m))}</h2><p>${by ? `${esc(by.name)} has heard of you, and asks if you would like to change squadrons.` : 'They have heard of you, and they have a bunk free.'} They fly the ${PLANES[C.squadType(o.squad, m)].name}${l.length ? `, and you would fly beside ${l.map(e => `${esc(e.name)} (${wins(e.kills)})`).join(' and ')}` : ''}. Your own squadron flies the ${PLANES[C.squadType(C.me(c).squad, m)].name}.${C.SQUADS[o.squad].note ? ' ' + C.SQUADS[o.squad].note : ''}</p>
+      <div class="go"><button data-hq="stay">Stay where I am</button><button class="main" data-hq="join">Join them</button></div></section>`;
   }
 
   // ---------- Headquarters ----------
@@ -47,23 +66,23 @@ const HQ = (() => {
   function after(c) {
     const a = c.after; if (!a) return ''; const you = a.as ? esc(a.as) : 'You';
     return `<section class="after"><h2>${a.title}, ${C.say(a.day)}</h2><p>${a.won === null ? 'It ended in a draw' : a.won ? 'Your side won' : 'The enemy won'} after ${plural(a.turns, 'turn')}. ${you} shot down ${a.kills || 'nobody'}${a.kills ? ` ${a.kills > 1 ? 'planes' : 'plane'}` : ''} and scored ${plural(a.score, 'point')}.</p>
-      ${a.fate.text ? `<p class="fate ${a.fate.end}"><b>What happened to ${a.as ? esc(a.as) : 'you'}:</b> ${a.fate.text}.</p>`.replace('..', '.') : `<p>${you} landed safely.</p>`}${a.others.length ? `<ul>${a.others.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>`;
+      ${a.fate.text ? `<p class="fate ${a.fate.end}"><b>What happened to ${a.as ? esc(a.as) : 'you'}:</b> ${a.fate.text}.</p>`.replace('..', '.') : `<p>${you} landed safely.</p>`}${a.medal ? `<p class="fate"><b>${you} ${a.as ? 'was' : 'were'} awarded ${a.medal}.</b></p>` : ''}${a.others.length ? `<ul>${a.others.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>`;
   }
   const news = (c) => `<section class="news"><h2>News from the front</h2>${c.news.length ? `<ul>${c.news.slice(0, 14).map(n => `<li${n.hot ? ' class="hot"' : ''}><small>${C.say(n.day).replace(/ \d+$/, '')}</small><span>${esc(n.text)}</span></li>`).join('')}</ul>` : '<p>Quiet, for once.</p>'}</section>`;
   function pilot(c, picture) {
     const e = C.me(c), m = C.month(c.day), type = C.squadType(e.squad, m), log = c.log.filter(x => !x.as);
     return `<section class="mine"><h2>${esc(e.name)}</h2><div class="joins">${picture(type, e.side)}<p>${name(C.squadName(e.squad, m))}, ${NATION[e.service]}<br>${wins(e.kills)} in ${plural(e.sorties, 'mission')}<br>${C.perMonth(c, e).toFixed(1)} victories a month<br>${STATUS[e.status]}${e.status === 'hospital' ? ` until ${C.say(e.back)}` : ''}</p></div>
-      ${log.length ? `<details><summary>Logbook</summary><ol reversed>${log.slice().reverse().map(x => `<li>${C.say(x.day)}: ${C.KINDS[x.kind][0]}, ${PLANES[x.type].name}, ${x.won === null ? 'draw' : x.won ? 'won' : 'lost'}${x.kills ? `, ${wins(x.kills)}` : ''}${x.end === 'fit' ? '' : `, ${{ hospital: 'wounded', prison: 'captured', dead: 'killed' }[x.end]}`}</li>`).join('')}</ol></details>` : ''}</section>`;
+      ${medals(c, e)}${log.length ? `<details><summary>Logbook</summary><ol reversed>${log.slice().reverse().map(x => `<li>${C.say(x.day)}: ${C.KINDS[x.kind][0]}, ${PLANES[x.type].name}, ${x.won === null ? 'draw' : x.won ? 'won' : 'lost'}${x.kills ? `, ${wins(x.kills)}` : ''}${x.end === 'fit' ? '' : `, ${{ hospital: 'wounded', prison: 'captured', dead: 'killed' }[x.end]}`}</li>`).join('')}</ol></details>` : ''}</section>`;
   }
   const chance = (p) => p >= .08 ? 'High' : p >= .03 ? 'Fair' : p > 0 ? 'Low' : 'None';
   // tab: top (both sides), allied, central. all: every pilot instead of the first ones.
   function lists(c, tab, all) {
     const mine = C.me(c), whole = C.leaders(c), l = tab === 'top' ? whole : whole.filter(e => e.side === tab), foe = tab !== 'top' && tab !== mine.side, cut = all ? l : l.slice(0, tab === 'top' ? 15 : 25), m = C.month(c.day); if (!cut.includes(mine) && l.includes(mine)) cut.push(mine);
-    const row = (e) => `<tr class="${e.id === c.me ? 'me ' : ''}${e.status}"><td>${l.indexOf(e) + 1}</td><td><b>${esc(e.name)}</b>${e.ace ? ' <span class="real" title="A real ace">★</span>' : ''}<small>${name(C.squadName(e.squad, m))}, ${tab === 'top' ? NATION[e.service] + ', ' : ''}${PLANES[C.planeOf(e, m)].name}</small></td><td>${e.kills}</td><td>${C.perMonth(c, e).toFixed(1)}</td><td>${STATUS[e.status]}${foe && e.status === 'fit' ? `<small>Chance to meet: ${chance(C.meet(c, e)).toLowerCase()}</small>` : e.status === 'dead' ? `<small>${C.say(e.end)}</small>` : ''}</td></tr>`;
+    const row = (e) => `<tr class="${e.id === c.me ? 'me ' : ''}${e.status}"><td>${l.indexOf(e) + 1}</td><td><b>${esc(e.name)}</b>${e.ace ? ' <span class="real" title="A real ace">★</span>' : ''}${(e.medals || []).filter(x => C.MEDALS[x.id].top).map(x => `<span class="honor" title="${C.MEDALS[x.id].name}">${medal(x.id, true)}</span>`).join('')}<small>${name(C.squadName(e.squad, m))}, ${tab === 'top' ? NATION[e.service] + ', ' : ''}${PLANES[C.planeOf(e, m)].name}</small></td><td>${e.kills}</td><td>${C.perMonth(c, e).toFixed(1)}</td><td>${STATUS[e.status]}${foe && e.status === 'fit' ? `<small>Chance to meet: ${chance(C.meet(c, e)).toLowerCase()}</small>` : e.status === 'dead' ? `<small>${C.say(e.end)}</small>` : ''}</td></tr>`;
     return `<section class="lists"><div class="tabs" role="group" aria-label="Pilot lists">${[['top', 'Leaderboard'], ['allied', 'Allied'], ['central', 'German']].map(([k, t]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
       <p class="hint">Victories since January 1917. A star marks a real ace.${foe ? ` Opposite you now: ${c.facing.map(id => C.squadName(id, m)).join(', ')}.` : ''}</p>
       <table><thead><tr><th></th><th>Pilot</th><th>Victories</th><th>A month</th><th>Status</th></tr></thead><tbody>${cut.map(row).join('')}</tbody></table>${cut.length < l.length || all ? `<button data-hq="all">${all ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</section>`;
   }
-  const page = (c, { inFlight, picture, tab, all }) => `<div class="cols"><div>${after(c)}${mission(c, inFlight)}${news(c)}</div><div>${pilot(c, picture)}${lists(c, tab, all)}${c.over ? '' : '<p class="quit"><button data-hq="fresh">Start over with a new campaign</button></p>'}</div></div>`;
+  const page = (c, { inFlight, picture, tab, all }) => `<div class="cols"><div>${after(c)}${inFlight ? '' : offer(c)}${mission(c, inFlight)}${news(c)}</div><div>${pilot(c, picture)}${lists(c, tab, all)}${c.over ? '' : '<p class="quit"><button data-hq="fresh">Start over with a new campaign</button></p>'}</div></div>`;
   return { page, form };
 })();

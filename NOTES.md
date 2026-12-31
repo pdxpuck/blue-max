@@ -117,7 +117,20 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Tested with computer pilots in the player's seat: at ace level a pilot lasts about 5 to 8 missions, but they never break off to save themselves.
 - Göring is not on the roster at all in a German campaign.
 - Squadron plane dates (SQUADS) are our approximations around the plane dates and ace records, not looked up one by one. Barker and the Italian front: he can't be met until October 1918.
-- Not in yet: medals, transfer offers, more news, promotions, special skills.
+- Not in yet: promotions (goes with the sergeant idea above) and special skills.
+
+### Medals, offers and news (built 2026-12-31, v1.1.0)
+- Medals (MEDALS and STEPS in campaign.js) come at a victory count. Real awards weren't automatic, so the counts are ours, set close to known cases:
+  - Pour le Merite: 8 at first, about 16 to 20 in early 1917, about 30 by the end (Wikipedia, Pour le Merite). Ours: 16, 20 from April 1917, 25 from April 1918, 30 from August 1918.
+    Wolff got it with 29 and Loewenhardt with 24. Hohenzollern: Boelcke at 6, Wolff and Loewenhardt at about 20. Ours: 12. The Iron Cross counts (1 and 4) are our guess.
+  - Britain: McCudden's Military Cross at 5 and bar at 18, Mannock's at 4 and 15, DSO at 23, bar at 41, McCudden's Victoria Cross at 57. Ours: 5, 12, 20, 30, 50.
+    The Distinguished Flying Cross dates from 3 June 1918 and we use it from then. Naval squadrons get the Distinguished Service Cross until April 1918.
+  - France: Croix de guerre with a palm for each army citation. Fonck became a Knight of the Legion of Honor at about 10. Ours: 1, 5, 10, and Officer at 30. The Medaille militaire is left out, as we give no ranks to check it against.
+  - United States: Distinguished Service Cross, set up January 1918, with oak leaf clusters. Rickenbacker had eight. Ours: 2, 5, 9, and the Medal of Honor at 20.
+- Offers (invite, answer): after 5 missions and 3 victories, at most one every 45 days, more likely with more victories. Squadrons with real aces fit to fly ask from 8 victories. No offers in the Lafayette Escadrille, so everyone there still moves to the 94th.
+- The Storks (JT asked if it was a bug): Escadrilles 3, 26, 73 and 103 together were Groupe de Combat 12, Les Cigognes, each with its own stork (Wikipedia, Groupe de Combat 12;
+  Western Front Association). 67 replaced 73 in January 1918. Shown as group and note in SQUADS, not in the name.
+- News: WAR has real events on real dates. Also a monthly count for the player's squadron and who leads. Campaigns saved by 1.0 get the medals already earned.
 
 ## Rule questions from playtesting
 - Gliding has no time limit in the flat rules. JT chose to keep the rules as they are, without a forced-landing
@@ -182,6 +195,10 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - For games between people, the server must hold orders and hidden damage and resolve turns.
   engine.js already runs outside the browser (test.js uses it), so it can be reused there.
 - Suggested order: bug report button without accounts, then accounts together with multiplayer.
+- JT (2026-12-31): use Supabase, which JT already uses for other work. Google sign-in first, as most people have an account.
+  Suggested, not confirmed: a separate Supabase project so players and data don't mix; accounts stay optional and guests can play; an emailed sign-in link later;
+  a web address JT owns before many people play, because Google wants one for the sign-in page and saves live in the browser under the current address.
+  Free Supabase projects pause after a week without use.
 
 ## Team fights (added 2026-12-30)
 Rules come from JT's rules PDF of the YouPlayIt site. What the game does:
@@ -211,7 +228,7 @@ Not in yet: choosing your own starting hex (planned with scenarios).
   In First Patrol test fights, time spent pointing away while far off fell from 21% to 4%. All won values were measured again (400 fights each).
   The Long Way Home fell from 20 to 15 (now rated Very hard) and The Last Patrol from 40 to 31 (now Hard); no scenario was changed.
 
-### Wingmen flying together (JT's idea, 2026-12-31, for later, not started)
+### Wingmen flying together (JT's idea, 2026-12-31, not started; JT settled the order: right after the campaign extras)
 - JT: flying together is generally safer than spreading out, so it should weigh in on the computer pilots' next moves.
 - JT: tailing applies to friends too, any plane you are behind, and is a way to coordinate with no real communication.
   The online rules agree: a pilot may tail all eligible friendly planes, but only one enemy a turn. canTail() in engine.js refuses friends, so this is a gap.

@@ -41,10 +41,10 @@ const Aces = (() => {
     { id: 'king', name: 'Capt. Roy King', service: 'british', country: 'Australia', kills: 26, style: 'aggressive', units: [['4 Squadron, Australian Flying Corps', '1918-03', '1918-11']],
       bio: 'Won seven victories in a Snipe in eight days, more than anyone else in that plane.', planes: { CAM: on('1918-05', '1918-10'), SNI: on('1918-10', '1918-11') } },
     // France
-    { id: 'guynemer', name: 'Capt. Georges Guynemer', service: 'french', country: 'France', kills: 54, style: 'aggressive', units: [['Escadrille 3, the Storks', '1917-01', '1917-09']], died: '1917-09-11',
+    { id: 'guynemer', name: 'Capt. Georges Guynemer', service: 'french', country: 'France', kills: 54, style: 'aggressive', units: [['Escadrille 3', '1917-01', '1917-09']], died: '1917-09-11',
       bio: 'The hero of France, frail on the ground and fearless in the air. He called all his planes Old Charles.',
       planes: { SP7: on('1917-01', '1917-09', { b: FRANCE }, 'red, white and blue band near the tail, and a stork on the side'), S13: on('1917-09', '1917-09', { b: FRANCE }, 'red, white and blue band near the tail, and a stork on the side', 'We found the band described for his SPAD VII, not this plane.') } },
-    { id: 'fonck', name: 'Lt. René Fonck', service: 'french', country: 'France', kills: 75, style: 'cautious', units: [['Escadrille 103, the Storks', '1917-04', '1918-11']],
+    { id: 'fonck', name: 'Lt. René Fonck', service: 'french', country: 'France', kills: 75, style: 'cautious', units: [['Escadrille 103', '1917-04', '1918-11']],
       bio: 'The top Allied ace. He stayed out of dogfights, waited for the right moment and needed very few bullets.', planes: { SP7: on('1917-04', '1917-12'), S13: on('1917-12', '1918-11') } },
     { id: 'nungesser', name: 'Lt. Charles Nungesser', service: 'french', country: 'France', kills: 43, style: 'aggressive', units: [['Escadrille 65', '1917-01', '1918-11']],
       bio: 'Kept flying through a long list of broken bones, and liked a good time on the ground as well.',

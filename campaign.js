@@ -4,7 +4,8 @@
 // roster holds every pilot on both sides, real aces and invented ones alike:
 //   { id, name, side, service, squad, level, style, status, back, kills, since, ace?, end?, sorties }
 //   status: away (not at the front yet), fit, hospital, prison, dead. back: the day they return, or null if they won't.
-//   since: the day they came to the front. end: the day they died.
+//   since: the day they came to the front. end: the day they died. medals: [{ id, day }], an id again is a bar, palm or oak leaf.
+// offer: { squad, day, by }, another squadron asking for the player. tally: the player's squadron this month.
 // me is the id of the player's pilot, flying the id of whoever the player flies now (a stand-in while me is out).
 // Real pilots' fates are left to chance, but planes keep to the months they served.
 const Campaign = (() => {
@@ -15,6 +16,7 @@ const Campaign = (() => {
   const dayOf = (m) => Math.round((Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1) - ZERO) / 864e5);
   const say = (day) => { const d = new Date(ZERO + day * 864e5); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
   // Squadrons: the types they flew, each from a month on. Real units; the months are close, not exact (see NOTES.md).
+  // group: a well-known name several squadrons shared. note: a line about the squadron for the page.
   // name can change with time. to is the last month, next where their people go then. open: a new player can join.
   const sq = (service, name, planes, more = {}) => ({ service, names: Array.isArray(name) ? name : [[name, '1917-01']], planes: planes.split(' ').map(x => x.split('@')), open: true, ...more });
   const SQUADS = {
@@ -24,7 +26,7 @@ const Campaign = (() => {
     b48: sq('british', '48 Squadron', 'F2B@1917-04'), b11: sq('british', '11 Squadron', 'F2B@1917-06'), b28: sq('british', '28 Squadron', 'CAM@1917-09', { to: '1917-10', next: 'italy', open: false }),
     b43: sq('british', '43 Squadron', 'CAM@1917-10 SNI@1918-09'), b46: sq('british', '46 Squadron', 'CAM@1917-11'), b4a: sq('british', '4 Squadron, Australian Flying Corps', 'CAM@1918-01 SNI@1918-10'),
     b74: sq('british', '74 Squadron', 'SE5@1918-03'), b85: sq('british', '85 Squadron', 'SE5@1918-05'), italy: sq('british', 'the Italian front', 'CAM@1917-11', { open: false, far: true }),
-    f3: sq('french', 'Escadrille 3, the Storks', 'SP7@1917-01 S13@1917-10'), f65: sq('french', 'Escadrille 65', 'N17@1917-01 SP7@1917-08 S13@1918-01'), f103: sq('french', 'Escadrille 103, the Storks', 'SP7@1917-01 S13@1917-12'),
+    f3: sq('french', 'Escadrille 3', 'SP7@1917-01 S13@1917-10', { group: 'the Storks', note: 'Georges Guynemer\'s squadron, and one of the four that made up the Storks. Each painted its own flying stork on its planes.' }), f65: sq('french', 'Escadrille 65', 'N17@1917-01 SP7@1917-08 S13@1918-01'), f103: sq('french', 'Escadrille 103', 'SP7@1917-01 S13@1917-12', { group: 'the Storks', note: 'Ren\u00e9 Fonck\'s squadron from April 1917, and one of the four that made up the Storks. Each painted its own flying stork on its planes.' }),
     f124: sq('french', 'Lafayette Escadrille', 'N17@1917-01 SP7@1917-07', { to: '1918-03', next: 'a94', open: false }),
     a94: sq('american', '94th Aero Squadron', 'N28@1918-04 S13@1918-07'), a27: sq('american', '27th Aero Squadron', 'N28@1918-06 S13@1918-08'),
     j2: sq('german', 'Jasta 2 Boelcke', 'AL3@1917-01 AL5@1917-08 DR1@1918-01 DV7@1918-06'), j4: sq('german', 'Jasta 4', 'AL3@1917-01 AL5@1917-07 DR1@1918-02 DV7@1918-05'), j5: sq('german', 'Jasta 5', 'AL3@1917-01 AL5@1917-07 DR1@1918-03 DV7@1918-06'),
@@ -54,6 +56,35 @@ const Campaign = (() => {
   const news = (c, text, hot = false) => { c.news.unshift({ day: c.day, text, ...(hot ? { hot } : {}) }); c.news.length = Math.min(c.news.length, 60); };
   const famous = (c, e) => !!e.ace || e.kills >= 5 || (me(c) && e.squad === me(c).squad);
 
+  // ---------- Medals ----------
+  // Who gave what, and for about how many victories. Real awards weren't automatic; the numbers follow known cases (see NOTES.md).
+  // more: what a second one is called. top: news on both sides of the lines. ribbon: stripes from left to right.
+  const MEDALS = {
+    ek2: { of: 'german', name: 'Iron Cross, 2nd Class', shape: 'cross', metal: '#2b2b2b', ribbon: ['#222', '#eee', '#222', '#eee', '#222'] }, ek1: { of: 'german', name: 'Iron Cross, 1st Class', shape: 'cross', metal: '#2b2b2b', ribbon: null },
+    hoh: { of: 'german', name: 'House Order of Hohenzollern', shape: 'cross', metal: '#e9e4d4', ribbon: ['#eee', '#222', '#eee', '#222', '#eee'] }, max: { of: 'german', name: 'Pour le M\u00e9rite, the Blue Max', top: true, shape: 'malta', metal: '#2f62b5', ribbon: ['#c9c9c9', '#222', '#222', '#222', '#c9c9c9'] },
+    mc: { of: 'british', name: 'Military Cross', more: 'bar', shape: 'cross', metal: '#c9ccd0', ribbon: ['#eee', '#5b3a86', '#eee'] }, dsc: { of: 'british', name: 'Distinguished Service Cross', more: 'bar', shape: 'cross', metal: '#c9ccd0', ribbon: ['#24365f', '#eee', '#24365f'] },
+    dfc: { of: 'british', name: 'Distinguished Flying Cross', more: 'bar', shape: 'cross', metal: '#c9ccd0', ribbon: ['#eee', '#6a4a9a', '#eee', '#6a4a9a', '#eee'] }, dso: { of: 'british', name: 'Distinguished Service Order', more: 'bar', shape: 'cross', metal: '#e9e4d4', ribbon: ['#24365f', '#b3262e', '#b3262e', '#b3262e', '#24365f'] },
+    vc: { of: 'british', name: 'Victoria Cross', top: true, shape: 'cross', metal: '#7d5a3a', ribbon: ['#8c1f35'] },
+    cdg: { of: 'french', name: 'Croix de guerre', more: 'palm', shape: 'cross', metal: '#a5763f', ribbon: ['#3c7a4a', '#b3262e', '#3c7a4a', '#b3262e', '#3c7a4a'] }, leg: { of: 'french', name: 'Legion of Honor, Knight', shape: 'star', metal: '#e9e4d4', ribbon: ['#c02a30'] }, off: { of: 'french', name: 'Legion of Honor, Officer', top: true, shape: 'star', metal: '#d8b24a', ribbon: ['#c02a30'] },
+    usc: { of: 'american', name: 'Distinguished Service Cross', more: 'oak leaf cluster', shape: 'cross', metal: '#a5763f', ribbon: ['#b3262e', '#eee', '#24365f', '#24365f', '#24365f', '#eee', '#b3262e'] }, moh: { of: 'american', name: 'Medal of Honor', top: true, shape: 'star', metal: '#d8b24a', ribbon: ['#8fb4dd'] },
+  };
+  // The first British cross depends on the service and the date: naval squadrons before the Royal Air Force, then the flying cross.
+  const cross = (e, m) => m >= '1918-06' ? 'dfc' : m < '1918-04' && /Naval/.test(squadName(e.squad, m)) ? 'dsc' : 'mc';
+  const STEPS = {
+    german: [[1, 'ek2'], [4, 'ek1'], [12, 'hoh'], [(m) => m < '1917-04' ? 16 : m < '1918-04' ? 20 : m < '1918-08' ? 25 : 30, 'max']], british: [[5, cross], [12, cross], [20, 'dso'], [30, 'dso'], [50, 'vc']],
+    french: [[1, 'cdg'], [5, 'cdg'], [10, 'leg'], [30, 'off']], american: [[2, 'usc'], [5, 'usc'], [9, 'usc'], [20, 'moh']],
+  };
+  // The next medal of a pilot's own country, as { need, id }, or null when there are none left.
+  function award(e, m) { const s = STEPS[e.service][(e.medals || []).filter(x => MEDALS[x.id].of === e.service).length]; return s ? { need: typeof s[0] === 'function' ? s[0](m) : s[0], id: typeof s[1] === 'function' ? s[1](e, m) : s[1] } : null; }
+  const medalName = (id, again) => { const x = MEDALS[id]; return again ? `${x.more[0] === 'o' ? 'an' : 'a'} ${x.more} to the ${x.name}` : `the ${x.name}`; };
+  function honor(c, e) {
+    const w = award(e, month(c.day)); if (!w || e.kills < w.need) return null; const again = (e.medals = e.medals || []).some(x => x.id === w.id), text = medalName(w.id, again); e.medals.push({ id: w.id, day: c.day });
+    if (e.id === c.me) news(c, `You have been awarded ${text}.`, true); else if (MEDALS[w.id].top || (me(c) && e.squad === me(c).squad && w.need >= 5)) news(c, `${e.name} was awarded ${text}.`, !!MEDALS[w.id].top); return text;
+  }
+  // Every victory goes through here. Returns the medal it brought, if any.
+  function credit(c, e, n = 1) { if (!n) return null; e.kills += n; if (c.tally && me(c) && e.squad === me(c).squad) c.tally.won += n; return honor(c, e); }
+  const lost = (c, e) => { if (c.tally && me(c) && e.squad === me(c).squad) c.tally.lost++; };
+
   // ---------- People ----------
   // Invented pilots never share a surname while there are any left; after that an initial tells them apart.
   function recruit(c, d, squad, level) {
@@ -80,6 +111,9 @@ const Campaign = (() => {
     c.roster = c.roster.filter(e => !e.gone && !(e.status === 'dead' && !e.ace && e.kills < 5 && e.id !== c.me && c.day - e.end > 60));
     fill(c, d);
     const mine = me(c); if (!mine) return;
+    if (!quiet && c.tally && c.tally.won + c.tally.lost) news(c, `${MONTHS[+before.slice(5) - 1]} for your squadron: ${c.tally.won || 'no'} ${c.tally.won === 1 ? 'victory' : 'victories'}, ${c.tally.lost || 'no'} ${c.tally.lost === 1 ? 'pilot' : 'pilots'} shot down.`);
+    c.tally = { won: 0, lost: 0 };
+    const top = leaders(c)[0]; if (!quiet && top.kills && c.top !== top.id) news(c, top.id === c.me ? `Nobody on either side has more victories than you: ${top.kills}.` : `${top.name} now has the most victories on either side: ${top.kills}.`, top.id === c.me); c.top = top.id;
     if (c.day && squadType(mine.squad, m) !== squadType(mine.squad, before) && !quiet) news(c, `New planes for your squadron: the ${P[squadType(mine.squad, m)].name}.`, true);
     face(c, d);
   }
@@ -91,12 +125,19 @@ const Campaign = (() => {
   }
 
   // ---------- The war elsewhere ----------
+  // What the papers were full of. Real events with their real dates; only the pilots' own fates are left to chance.
+  const WAR = [['1917-02-01', 'Germany says its submarines will sink any ship near Britain without warning.'], ['1917-03-15', 'The Tsar of Russia has given up the throne.'], ['1917-04-06', 'The United States has declared war on Germany.'],
+    ['1917-04-09', 'The Battle of Arras opens in the snow, and Canadian troops storm Vimy Ridge.'], ['1917-04-16', 'A great French attack on the Aisne begins.'], ['1917-06-07', 'Huge mines blow the top off Messines Ridge. They say the bang was heard in London.'],
+    ['1917-06-24', 'Four Jastas are joined into one large wing that moves up and down the front by train.'], ['1917-07-31', 'The Third Battle of Ypres begins. So does the rain.'], ['1917-10-24', 'The Italian front breaks at Caporetto.'], ['1917-11-07', 'The Bolsheviks have seized power in Petrograd.'],
+    ['1917-11-20', 'Hundreds of British tanks roll through the wire at Cambrai.'], ['1918-03-03', 'Russia has signed a peace and is out of the war.'], ['1918-03-21', 'The great German spring offensive breaks through in the fog.'], ['1918-04-01', 'The Royal Flying Corps and the Royal Naval Air Service are now one: the Royal Air Force.'],
+    ['1918-05-27', 'German troops cross the Aisne and head for the Marne.'], ['1918-07-18', 'The French and Americans strike back on the Marne.'], ['1918-08-08', 'Tanks and infantry break the line at Amiens. The Germans call it their black day.'], ['1918-09-12', 'The Americans attack at Saint-Mihiel, with nearly 1,500 planes overhead.'],
+    ['1918-09-29', 'The Hindenburg Line has been broken.'], ['1918-10-30', 'Turkey is out of the war.'], ['1918-11-09', 'The Kaiser has given up his throne.']].map(([t, x]) => [Math.round((Date.parse(t + 'T00:00:00Z') - ZERO) / 864e5), x]);
   // How often a pilot scores or falls on a day, away from the player's own fights.
   const scores = (e) => e.ace ? .012 + A.get(e.ace).kills * .0011 : { rookie: .003, veteran: .010, ace: .025 }[e.level];
   const falls = (e) => ({ rookie: .0045, veteran: .0026, ace: .0016 })[e.level];
   // How a downed pilot fares when nobody watched. Kinder than the player's own rolls would be over so many days.
   function lose(c, d, e, by) {
-    const r = d.next(), who = by ? ` by ${by.name}` : ''; if (by) by.kills++;
+    const r = d.next(), who = by ? ` by ${by.name}` : ''; if (by) credit(c, by); lost(c, e);
     if (r < .4) { die(c, e); if (famous(c, e)) news(c, `${e.name} was shot down and killed${who}.`, !!e.ace); }
     else if (r < .72) { out(c, d, e, 'hospital', 20 + d.n(70)); if (famous(c, e)) news(c, `${e.name} was shot down${who} and is in hospital.`); }
     else if (r < .88) { jail(c, d, e, 15); if (famous(c, e)) news(c, `${e.name} was shot down${who} and taken prisoner.`, !!e.ace); }
@@ -110,7 +151,7 @@ const Campaign = (() => {
   function grow(e, c) { if (e.ace || e.id === c.me) return; if (e.level === 'rookie' && (e.kills >= 2 || c.day - e.since > 75)) e.level = 'veteran'; if (e.level === 'veteran' && e.kills >= 8) e.level = 'ace'; }
   function pass(c, d, days, quiet) {
     for (let k = 0; k < days && c.day < END; k++) {
-      c.day++; if (new Date(ZERO + c.day * 864e5).getUTCDate() === 1) turnMonth(c, d, quiet);
+      c.day++; if (!quiet) for (const [day, text] of WAR) if (day === c.day) news(c, text); if (new Date(ZERO + c.day * 864e5).getUTCDate() === 1) turnMonth(c, d, quiet);
       const m = month(c.day);
       for (const e of c.roster) if (e.back !== null && e.back <= c.day) {
         const was = e.status; e.status = 'fit'; e.back = null; if (e.id === c.me) { if (was === 'prison') news(c, 'You escaped and made it back to your own lines.', true); else news(c, 'The doctors say you are fit to fly again.', true); if (c.flying !== c.me) c.flying = c.me; }
@@ -119,7 +160,7 @@ const Campaign = (() => {
       const busy = (e) => e.id === c.me || e.id === c.flying;
       for (const e of c.roster) {
         if (e.status !== 'fit' || busy(e)) continue;
-        if (d.next() < scores(e)) { e.kills++; grow(e, c); if (famous(c, e) && rate(e)) news(c, `${e.name} has reached ${e.kills} victories.`); } else grow(e, c);
+        if (d.next() < scores(e)) { credit(c, e); grow(e, c); if (famous(c, e) && rate(e)) news(c, `${e.name} has reached ${e.kills} victories.`); } else grow(e, c);
         if (d.next() < falls(e)) { const l = c.roster.filter(x => x.side !== e.side && x.status === 'fit' && !busy(x)); let t = d.next() * l.reduce((n, x) => n + scores(x), 0); lose(c, d, e, SQUADS[e.squad].far ? null : l.find(x => (t -= scores(x)) <= 0)); }
       }
     }
@@ -151,7 +192,7 @@ const Campaign = (() => {
   // The player's own pilot, new to the front. Also used after a death, to carry on in the same war.
   function enlist(c, name, squad) {
     const d = dice(c), s = SQUADS[squad], e = { id: 'me' + c.nextId++, name, side: side(s.service), service: s.service, squad, level: 'rookie', style: 'balanced', status: 'fit', back: null, kills: 0, since: c.day, you: true, sorties: 0 };
-    c.roster.push(e); c.me = c.flying = e.id; c.over = null; c.after = null; c.log = []; c.facing = []; face(c, d);
+    c.roster.push(e); c.me = c.flying = e.id; c.over = null; c.after = null; c.log = []; c.offer = null; c.tally = { won: 0, lost: 0 }; c.top = leaders(c)[0].id; c.facing = []; face(c, d);
     news(c, `${name} has joined ${squadName(squad, month(c.day))}.`, true); pass(c, d, 1 + d.n(4)); plan(c); return c;
   }
 
@@ -227,28 +268,43 @@ const Campaign = (() => {
   function finish(c, setup, game, history) {
     if (!c.mission || !game.over || !setup.campaign || setup.campaign.n !== c.mission.n) return false;
     const d = dice(c), fell = history.flatMap(r => r.log.filter(l => l.end)), hot = [], me0 = flying(c), x = c.mission, mine = game.planes.find(p => p.pilot.id === me0.id); c.day = Math.max(c.day, x.day);
-    let own = null;
+    let own = null, medal = null;
     for (const p of game.planes) {
       const e = get(c, p.pilot.id); if (!e || e.status !== 'fit') continue; const end = fell.find(l => l.seat === p.seat), f = fate(p, game.board.w, !!(end && end.burned), d), by = end && end.by && end.by.length ? game.planes[end.by[0]] : null;
-      e.kills += p.kills; e.sorties++; grow(e, c);
+      const got = credit(c, e, p.kills); if (p === mine) medal = got; e.sorties++; grow(e, c); if (p.out && f.end !== 'fit') lost(c, e);
       if (f.end === 'dead') die(c, e); else if (f.end === 'hospital') out(c, d, e, 'hospital', f.days); else if (f.end === 'prison') jail(c, d, e, e.id === c.me ? 3 : 15);
       if (p === mine) own = f; else if (f.end !== 'fit') {
         const how = { dead: 'was killed in', hospital: 'is in hospital after', prison: 'was taken prisoner after' }[f.end], t = `${e.name} ${how} your fight${by === mine ? '. You shot them down' : ''}.`; hot.push(t); if (famous(c, e)) news(c, t, !!e.ace);
       }
     }
     const won = game.over.side === null ? null : game.over.side === me0.side, stand = me0.id !== c.me;
-    c.after = { title: x.title, day: x.day, won, kills: mine.kills, score: mine.score, fate: own, others: hot, as: stand ? me0.name : null, turns: game.turn - 1 };
+    c.after = { title: x.title, day: x.day, won, kills: mine.kills, score: mine.score, fate: own, others: hot, as: stand ? me0.name : null, turns: game.turn - 1, medal };
     c.log.push({ n: x.n, day: x.day, kind: x.kind, type: mine.type, won, kills: mine.kills, score: mine.score, end: own.end, ...(stand ? { as: me0.name } : {}) });
     c.mission = null;
     if (own.end === 'dead') { news(c, `${me0.name} was killed in action.`, true); if (stand) c.flying = c.me; else { c.over = 'dead'; return true; } }
     else if (own.end !== 'fit' && stand) c.flying = c.me;
-    if (me(c).status === 'fit' || c.flying !== c.me) { next(c); }
+    if (me(c).status === 'fit' || c.flying !== c.me) { next(c); invite(c); }
     return true;
   }
   // On to the next mission, some days later. Flying goes slower in winter.
   function next(c) {
     const d = dice(c), winter = [11, 0, 1].includes(new Date(ZERO + c.day * 864e5).getUTCMonth()); c.mission = null; pass(c, d, 4 + d.n(winter ? 9 : 6)); if (!c.over && flying(c).status === 'fit') plan(c);
     else if (!c.over && c.flying !== c.me) c.flying = c.me;
+  }
+  // ---------- Transfer offers ----------
+  // Other squadrons hear about a good pilot. The more victories, the more often, and the ones with real aces wait for a real score.
+  const names = (c, id) => c.roster.filter(e => e.squad === id && e.ace && e.status === 'fit');
+  function invite(c) {
+    const e = me(c), m = month(c.day); if (c.over || c.offer || e.status !== 'fit' || c.flying !== c.me || !SQUADS[e.squad].open || e.kills < 3 || e.sorties < 5 || c.day - (c.asked || 0) < 45) return;
+    const l = choices(e.service, m).filter(id => id !== e.squad && (e.kills >= 8 || !names(c, id).length)); if (!l.length) return;
+    const d = dice(c); if (d.next() > Math.min(.5, .12 + e.kills * .02)) return;
+    const w = l.map(id => 1 + (e.kills >= 8 ? names(c, id).length * 2 : 0)); let t = d.next() * w.reduce((a, b) => a + b, 0); const squad = l.find((id, i) => (t -= w[i]) <= 0) || l[0], a = names(c, squad).sort((x, y) => y.kills - x.kills)[0];
+    c.offer = { squad, day: c.day, by: a ? a.id : null }; c.asked = c.day; news(c, `${squadName(squad, m)[0].toUpperCase() + squadName(squad, m).slice(1)} would like you to join them.`, true);
+  }
+  // Yes moves you at once, with a new mission from your new field. No costs nothing.
+  function answer(c, yes) {
+    const o = c.offer, e = me(c); if (!o) return false; c.offer = null; if (!yes || !active(o.squad, month(c.day)) || e.status !== 'fit' || c.over) return false;
+    e.squad = o.squad; c.tally = { won: 0, lost: 0 }; c.after = null; news(c, `You have joined ${squadName(o.squad, month(c.day))}.`, true); plan(c); return true;
   }
   // Leaves this mission to the others.
   const rest = (c) => { c.after = null; next(c); };
@@ -261,7 +317,11 @@ const Campaign = (() => {
   const perMonth = (c, e) => e.kills / Math.max(1, ((e.status === 'dead' ? e.end : c.day) - e.since) / 30.4);
   const leaders = (c) => c.roster.filter(e => e.status !== 'away').sort((a, b) => b.kills - a.kills || perMonth(c, b) - perMonth(c, a) || (a.id < b.id ? -1 : 1));
   // A campaign read from storage, or null if it isn't one we can use.
-  function upgrade(c) { return c && c.v === 1 && Array.isArray(c.roster) && get(c, c.me) && c.roster.every(e => SQUADS[e.squad]) ? c : null; }
-  return { SQUADS, STARTS, KINDS, END, month, dayOf, say, choices, acesIn, squadName, squadType, active, planeOf, start, enlist, plan, setup, finish, fate, rest, wait, mates, standIn, get, me, flying, meet, odds, perMonth, leaders, upgrade };
+  // One from before medals (1.0) gets those its pilots had earned by then.
+  function upgrade(c) {
+    if (!(c && c.v === 1 && Array.isArray(c.roster) && get(c, c.me) && c.roster.every(e => SQUADS[e.squad]))) return null;
+    if (!c.tally) { const was = c.news; c.news = []; for (const e of c.roster) while (honor(c, e)); c.news = was; c.tally = { won: 0, lost: 0 }; c.offer = null; c.top = leaders(c)[0].id; } return c;
+  }
+  return { SQUADS, STARTS, KINDS, END, month, dayOf, say, choices, acesIn, squadName, squadType, active, planeOf, start, enlist, plan, setup, finish, fate, rest, wait, mates, standIn, get, me, flying, meet, odds, perMonth, leaders, upgrade, MEDALS, award, credit, medalName, answer, names };
 })();
 if (typeof module !== 'undefined') module.exports = Campaign;

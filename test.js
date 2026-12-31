@@ -208,6 +208,16 @@ const J0 = (x) => JSON.parse(JSON.stringify(x));
     let g = B.newGame(set); const h = [], luck = B.dice(flown).next, sum = () => c.roster.reduce((s, e) => s + e.sorties, 0), was = sum(); while (!g.over) { const r = B.resolve(g, A.plan(g, A.tails(g), undefined, luck)); g = r.game; h.push(r.record); }
     const kept = J0(c); assert(C.finish(c, set, g, h)); assert(!C.finish(c, set, g, h)); assert.equal(sum(), was + set.planes.length); assert(c.log.length && c.after.fate); const twin = J0(kept); C.finish(twin, set, g, h); assert.deepStrictEqual(J0(twin), J0(c)); check(c); flown++; if (c.over === 'dead') { C.enlist(c, 'Lt. Next', 'n8'); check(c); }
   }
+  { // Medals follow the country, the date and the count, once each. Offers move you only when you say yes.
+    const at = (service, squad, from, kills) => { const x = C.start({ name: 'Lt. Test', service, from, squad, seed: 5 }), e = C.me(x); const l = []; for (let k = 0; k < kills; k++) { const t = C.credit(x, e); if (t) l.push(e.kills + ' ' + t); } return l; };
+    assert.deepStrictEqual(at('german', 'j2', '1917-01', 20), ['1 the Iron Cross, 2nd Class', '4 the Iron Cross, 1st Class', '12 the House Order of Hohenzollern', '16 the Pour le M\u00e9rite, the Blue Max']);
+    assert(/^20 the Pour/.test(at('german', 'j2', '1917-09', 40)[3])); assert(/^25 the Pour/.test(at('german', 'j2', '1918-04', 40)[3]));
+    assert.deepStrictEqual(at('british', 'b60', '1917-01', 20), ['5 the Military Cross', '12 a bar to the Military Cross', '20 the Distinguished Service Order']); assert(/^5 the Distinguished Service Cross/.test(at('british', 'n8', '1917-09', 5)[0]));
+    assert.deepStrictEqual(at('american', 'a94', '1918-04', 9), ['2 the Distinguished Service Cross', '5 an oak leaf cluster to the Distinguished Service Cross', '9 an oak leaf cluster to the Distinguished Service Cross']); assert.equal(at('french', 'f3', '1917-01', 60).length, 4);
+    const x = C.start({ name: 'Lt. Test', service: 'german', from: '1917-09', squad: 'j2', seed: 5 }), old = J0(x); x.offer = { squad: 'j11', day: x.day, by: 'a-richthofen' }; const no = J0(x);
+    assert(C.answer(x, true)); assert.equal(C.me(x).squad, 'j11'); assert(x.mission && !x.offer); check(x); C.answer(no, false); assert(C.me(no).squad === 'j2' && !no.offer && no.mission); assert(!C.answer(no, true));
+    delete old.tally; delete old.offer; delete old.top; old.roster.forEach(e => delete e.medals); C.me(old).kills = 5; const lines = old.news.length; assert(C.upgrade(old)); assert.deepStrictEqual(C.me(old).medals.map(q => q.id), ['ek2', 'ek1']); assert.equal(old.news.length, lines); check(old);
+  }
   console.log('Campaign check passed.');
 }
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.

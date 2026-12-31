@@ -4,6 +4,9 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.1.0', what: ['Campaign medals: each country gives its own, from the Iron Cross and the Military Cross up to the Blue Max. Your pilot card shows yours and what the next one takes.',
+      'Do well and other squadrons may ask you to join them. The ones with famous pilots only ask for a good score. Your choice, every time.',
+      'More news: the big events of the war on their real dates, who leads both sides, and how your squadron did each month.', 'Escadrilles 3 and 103 were both part of the Storks. The squadron page now explains that and tells them apart.'] },
     { v: '1.0.1', what: ['Computer pilots far from the enemy now fly to the fight instead of wandering or circling on the way.'] },
     { v: '1.0.0', what: ['The campaign is here. Choose a country and a squadron, and fly one pilot through dated missions to the Armistice.',
       'Headquarters shows your next mission, the news, a leaderboard and the pilots on both sides. The war goes on around you, and chance decides how the real aces fare.',

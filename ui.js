@@ -1010,6 +1010,7 @@ $('hq').addEventListener('click', (e) => {
     const name = Battles.words(fresh.name, 28) || NEWBIE[fresh.service];
     if (k === 'start') { war = Campaign.start({ name, service: fresh.service, from: fresh.from, squad: fresh.squad, seed: Math.floor(Math.random() * 4294967296) }); war.key = Math.random().toString(36).slice(2, 10); tab = 'top'; Store.dropMission(); } else Campaign.enlist(war, name, fresh.squad);
     war.rules = fresh.rules; fresh = null; keepWar();
+  } else if (k === 'join' || k === 'stay') { Campaign.answer(war, k === 'join'); keepWar();
   } else if (k === 'rest') { Campaign.rest(war); keepWar(); } else if (k === 'wait') { Campaign.wait(war); keepWar(); } else if (k === 'stand') { Campaign.standIn(war, $('standIn').value); keepWar(); }
   asking = null; drawHq(); scrollTo(0, 0);
 });
