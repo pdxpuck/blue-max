@@ -122,21 +122,41 @@ const BM = (() => {
     let a = seed >>> 0;
     return { state: () => a, next: () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } };
   }
+  // Rows between planes in a formation, and how far it can slide up or down.
+  const spread = (board, n) => { const gap = n * 2 - 1 <= board.h - 2 ? 2 : 1; return { gap, room: Math.max(0, (board.h - 4 - (n - 1) * gap) / 2) }; };
+  // Where n planes of one side line up. The leader flies in the middle and slightly ahead, with the others stepped back to either side.
+  function slots(board, n, side, shift) {
+    const at = (col, r, h) => ({ q: col - Math.floor(r / 2), r, h }), mid = Math.round((board.h - 1) / 2), { gap } = spread(board, n);
+    return Array.from({ length: n }, (_, k) => {
+      const off = Math.ceil(k / 2) * (k % 2 ? -1 : 1), r = Math.max(0, Math.min(board.h - 1, mid + shift + off * gap)), back = Math.min(2, Math.abs(off)) - (n > 1 ? 1 : 0);
+      return side === 'allied' ? at(2 - back, r, 0) : at(board.w - 3 + back, r, 3);
+    });
+  }
+  // The hexes a side may start in when pilots choose their own: within 4 hexes of its formation, and never past its third of the map.
+  function zone(board, n, side) {
+    const line = slots(board, n, side, 0), out = [];
+    for (let r = 0; r < board.h; r++) for (let c = 0; c < board.w; c++) {
+      const h = { q: c - Math.floor(r / 2), r }, deep = side === 'allied' ? c : board.w - 1 - c;
+      if (deep <= board.w / 3 && line.some(s => dist(s, h) <= 4)) out.push(h);
+    }
+    return out;
+  }
+  // Separate random hexes and headings, a little way in from the edges.
+  function scatter(board, n, d) {
+    const out = [], pick = (k) => Math.floor(d.next() * k);
+    while (out.length < n) { const r = 1 + pick(board.h - 2), q = 2 + pick(board.w - 4) - Math.floor(r / 2), h = pick(6); if (!out.some(o => o.q === q && o.r === r)) out.push({ q, r, h }); }
+    return out;
+  }
   function newGame(setup) {
     const board = { ...(BOARDS[setup.board] || BOARDS[boardFor(setup.planes.length)]) };
     const d = dice(setup.seed === undefined ? Math.floor(Math.random() * 4294967296) : setup.seed);
-    const at = (col, r, h) => ({ q: col - Math.floor(r / 2), r, h }), mid = (board.h - 1) / 2, base = {}, spots = {};
+    const base = {}, spots = {}, free = setup.place === 'free' ? scatter(board, setup.planes.length, d) : null;
     for (const side of ['allied', 'central']) {
-      const list = setup.planes.filter(p => p.side === side), n = list.length, gap = n * 2 - 1 <= board.h - 2 ? 2 : 1;
-      const free = Math.max(0, (board.h - 4 - (n - 1) * gap) / 2), shift = Math.round((d.next() * 2 - 1) * Math.min(free, 2));
-      // The leader flies in the middle and slightly ahead, with the others stepped back to either side.
-      base[side] = list.map((p, k) => {
-        const off = Math.ceil(k / 2) * (k % 2 ? -1 : 1), r = Math.max(0, Math.min(board.h - 1, Math.round(mid) + shift + off * gap)), back = Math.min(2, Math.abs(off)) - (n > 1 ? 1 : 0);
-        return side === 'allied' ? at(2 - back, r, 0) : at(board.w - 3 + back, r, 3);
-      });
+      const n = setup.planes.filter(p => p.side === side).length, { room } = spread(board, n);
+      base[side] = slots(board, n, side, Math.round((d.next() * 2 - 1) * Math.min(room, 2)));
       spots[side] = 0;
     }
-    const planes = setup.planes.map((p, i) => newPlane(p, i, p.at || base[p.side][spots[p.side]++], setup.fuel || 1));
+    const planes = setup.planes.map((p, i) => newPlane(p, i, p.at || (free && free[i]) || base[p.side][spots[p.side]++], setup.fuel || 1));
     return { v: 2, board, rules: setup.rules || 'advanced', turn: 1, rng: d.state(), planes, over: null, ...(setup.goal ? { goal: { got: [], ...clone(setup.goal) } } : {}) };
   }
 
@@ -473,6 +493,6 @@ const BM = (() => {
     return o;
   }
 
-  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, closesCircle, blocker, aim, noShot, gliding, chart, newGame, resolve, summary, viewFor, open, BOARDS, boardFor, dice, clone, deckFor };
+  return { P, DIR, CV, mod, move, fly, xy, dist, onBoard, edge, ahead, onRay, bears, shot, hits, legal, canTail, closesCircle, blocker, aim, noShot, gliding, chart, newGame, zone, resolve, summary, viewFor, open, BOARDS, boardFor, dice, clone, deckFor };
 })();
 if (typeof module !== 'undefined') module.exports = BM;

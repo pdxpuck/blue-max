@@ -87,6 +87,16 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   });
   assert.deepEqual(got, [0, 0, 1, 1]); assert(!g.over); assert(T.CARDS[T.CARDS.length - 1].free);
 }
+{ // Starting positions: formations and zones keep the sides apart, and scattered planes never share a hex.
+  for (const [name, b] of Object.entries(B.BOARDS)) for (const n of [1, 2, 3, 6, 9]) {
+    const [a, c] = ['allied', 'central'].map(s => B.zone(b, n, s)); assert(a.length >= n + 12 && c.length >= n + 12 && a.every(h => B.onBoard(b, h.q, h.r))); assert(a.every(h => c.every(k => B.dist(h, k) > 3)), name + n);
+    for (let seed = 1; seed < 9; seed++) {
+      const planes = [...crew(Array(n).fill('CAM'), 'allied'), ...crew(Array(n).fill('DR1'), 'central')], f = B.newGame({ board: name, seed, place: 'free', planes });
+      assert.equal(new Set(f.planes.map(p => p.q + ',' + p.r)).size, 2 * n); assert(f.planes.every(p => B.onBoard(f.board, p.q, p.r)));
+      const g = B.newGame({ board: name, seed, place: 'area', planes }); assert(g.planes.every(p => (p.side === 'allied' ? a : c).some(h => h.q === p.q && h.r === p.r)), `${name} ${n}`);
+    }
+  }
+}
 { // Pilot names: surnames are unique across every list, never repeat in a fight, and stay away for several fights.
   const N = require('./names.js'), every = Object.values(N.LISTS).flatMap(l => l.names), last = (n) => n.split(' ').pop(); assert.equal(new Set(every).size, every.length); assert(every.length > 200);
   const d = B.dice(5), types = ['SE5', 'CAM', 'S13', 'N28', 'SP7', 'DR1', 'DV7', 'AL5', 'PF3', 'SS3']; let recent = [];

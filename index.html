@@ -29,7 +29,7 @@ button:disabled{opacity:.4;cursor:default}
 #steps,#picksHome{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:12px}
 .step{display:flex;gap:14px;align-items:center}.step>svg{flex:0 0 74px;height:74px;border-radius:8px;background:#a9b083;color:#22301a}.step h3{font-size:19px}.step p{margin:3px 0 0;color:var(--dim);font-size:15.5px}
 #picksHome button{text-align:start;padding:12px 14px;line-height:1.3;font-size:18px}#picksHome small{display:block;font-size:15px;font-weight:500;color:var(--dim);margin-top:3px}
-#home footer{color:var(--dim);font-size:14px}#home footer a{color:var(--blue)}
+#home footer{color:var(--dim);font-size:14px}#home footer a{color:var(--blue)}#home footer p{margin:0 0 6px}#home .studio{font-size:16px}#home .studio a{font:600 22px 'Barlow Condensed',Barlow,sans-serif;color:var(--ink);margin-inline-end:8px}
 #replaces{margin:0 0 10px;color:var(--warn);font-size:15px}
 @media(max-width:640px){#menu button{grid-column:1/-1}#menu .big{font-size:22px;padding:14px;min-height:0}#sky{height:250px;width:560px;left:auto;right:-30px}#menu .big small{font-size:15px}#hero{height:auto;min-height:0;padding:165px 0 20px;border-radius:0}#hero::after{background:linear-gradient(180deg,#1b1e1a00 0,#1b1e1a22 120px,#1b1e1a 215px)}.pitch{position:relative;inset:auto;margin:0 16px}.pitch p{font-size:17px}}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px}
@@ -48,7 +48,7 @@ section{background:var(--panel);border-radius:8px;padding:14px}
 #report{padding:8px 14px;border-top:1px solid var(--line);max-height:132px;overflow-y:auto;font-size:15.5px}
 #report p{margin:0 0 3px}#report h2{display:inline;margin-inline-end:10px}#report button{float:right;margin-inline-start:10px}
 #play{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px}
-#play button{min-width:44px;padding:0 10px}#when{margin-inline-start:6px;color:var(--dim)}
+#play[hidden]{display:none}#play button{min-width:44px;padding:0 10px}#when{margin-inline-start:6px;color:var(--dim)}
 #play label{margin-inline-start:auto;display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .scroll{overflow-x:auto}
@@ -129,7 +129,7 @@ dialog::backdrop{background:#000a}
   <nav id="menu" aria-label="Main menu"></nav>
   <section id="how"><h2>How a fight works</h2><div id="steps"></div></section>
   <section id="tryout"><h2>Good first missions</h2><div id="picksHome"></div></section>
-  <footer>An unofficial fan project based on the board game Blue Max, designed by Phil Hall and published by GDW, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with either.</footer>
+  <footer><p class="studio"><a href="https://shellbackstudio.xyz">Shellback Studio</a> Crafting what's missing.</p><p>This game is an unofficial fan project by Shellback Studio, based on the board game Blue Max, designed by Phil Hall and published by GDW, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with any of them.</p></footer>
 </div>
 <div id="fight" hidden>
 <header>
@@ -184,6 +184,7 @@ dialog::backdrop{background:#000a}
   <ul>
     <li>All planes move at the same time. The others choose without seeing your move, unless an enemy is tailing you.</li>
     <li>Point at a plane, a gun range, a camera mark or a map edge to see what it means. On a phone, tap it.</li>
+    <li>Some fights let you choose where you start. Pick a hex, turn your plane, then start. The others choose without seeing you.</li>
     <li>Pick a maneuver to preview it on the map, then commit. Double-click a maneuver to commit it at once. Faded maneuvers aren't legal this turn. Tap one to see why.</li>
     <li>In a code like 14R2, 14 is the maneuver, R means it ends to the right, and 2 is both its speed and its fuel cost.</li>
     <li>Your speed can change by at most 1 each turn. Restricted maneuvers need plain straight flight (2, 3, 4 or 5) the turn before.</li>
