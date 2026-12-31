@@ -128,6 +128,20 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Squadron plane dates (SQUADS) are our approximations around the plane dates and ace records, not looked up one by one. Barker and the Italian front: he can't be met until October 1918.
 - Not in yet: promotions (goes with the sergeant idea above) and special skills.
 
+### Phones and tablets (built 2026-12-31, v1.5.0)
+- Up to 1180 wide: one row at the top of a fight, with Objective, How to play, Report and New fight under More.
+- Phones, upright (up to 640 wide) or sideways (up to 999 wide and 500 high): `handheld` in ui.js and the same sizes in the styles. Commit and the bursts are fixed to the bottom of the screen,
+  the chart always fits the width, the stall label shares its row, the report folds behind Read more, plus and minus make way for pinching, and names on the map are larger. Sideways puts the chart beside the map.
+- Upright tablets: map, Commit and nearly the whole chart on one screen. Sideways tablets use the desktop layout.
+- Checked by touch in emulated iPhone, small phone and iPad sizes in Chromium. Not yet on a real iPhone, where Safari can differ.
+
+### Accounts (planned, not started; what JT has said by 2026-12-31)
+- No campaign backup file: JT turned it down. Campaigns and saved battles go in the database once accounts exist, so they follow the player between devices.
+- Supabase, which JT already uses. Order suggested to JT: accounts first, then the move to the new address, because signing in would carry saves across.
+- JT's requirements: players choose their own account name, an email address is never used or shown as the name, and staying signed in takes no effort.
+- Suggested to JT: ask for the name once at first sign-in, unique, changeable later, refuse anything that looks like an email address, never show the real name or email to other players, stay signed in on each device until signing out.
+- Sign-in methods discussed: guest play without an account (its campaign moves into the account on signing in), Google first, an emailed code as the second choice, Discord possible. Skip passwords, Apple and Facebook. The same email through two methods is one player.
+
 ### Difficulty levels (agreed with JT, built 2026-12-31, v1.4.0)
 - Cadet, Veteran and Ace, in levels.js. A level changes the opposition, not how planes fly or the dice. The one exception is instant kills, off on Cadet.
 - Veteran is exactly the game before 1.4.0 (compared over 26 missions). Old campaigns, and anyone with an old save, are Veteran. Somebody new starts on Cadet.

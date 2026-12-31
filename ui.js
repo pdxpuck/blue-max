@@ -116,6 +116,8 @@ const arcs = (p, c) => reach(p).map(t => `<polygon points="${hexPts(...pos(t.q, 
 const ang = (h) => h * 60;
 
 // ---------- Camera: follows both planes unless the player zooms or drags ----------
+// A phone, upright or sideways. The styles use the same sizes.
+const handheld = matchMedia('(max-width:640px),(max-width:999px) and (max-height:500px)');
 const still0 = () => still.matches;
 function setCam(c) {
   const m = $('map'), a = (m.clientWidth || 1) / (m.clientHeight || 1); cam = c;
@@ -150,7 +152,7 @@ function aim(rec) {
   const ps = view === null ? S.game.planes : S.history[view].after, pts = focus(ps).filter(p => !['wrong', 'home', 'fled'].includes(p.out) || !many()).map(p => pos(p.q, p.r));
   // Whatever the player may need to see this turn: every gun range in view, every hex they can fly through, and where their guns would point after it.
   // A small screen keeps closer in, and moves out for the picked maneuver only.
-  const roomy = $('map').clientWidth >= 600;
+  const roomy = $('map').clientWidth >= 600 && $('map').clientHeight >= 420;
   const add = (l) => l.forEach(h => pts.push(pos(h.q, h.r)));
   if (!S.game.over) for (const p of focus(ps)) if (!p.out && rel(p) !== 'mate') add(reach(p));
   if (view === null && !S.game.over && !busy && !me().out) for (const c of myMoves().ok) {
@@ -178,7 +180,7 @@ const label = (p) => p.seat === S.seat ? 'You' : aceOf(p) ? Aces.last(aceOf(p)) 
 // Who a real ace was, and how their plane was painted.
 const aceLine = (a) => `Real ace from ${a.country}, ${a.kills} victories. ${a.bio}`;
 const aceLook = (a, type) => { const x = Aces.plane(a.id, type); return !x || !x.look ? '' : `Paint: ${x.look}.${x.unsure ? ' ' + x.unsure : ''}`; };
-const tag = (p, x, y, below) => `<text x="${x}" y="${y + (below ? 50 : -37)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="${many() ? 13.5 : 15}" fill="${COLOR[rel(p)]}" stroke="#fffdf0" stroke-width="4" paint-order="stroke">${label(p)}</text>`;
+const tag = (p, x, y, below) => `<text x="${x}" y="${y + (below ? 50 : -37)}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="${(many() ? 13.5 : 15) + (handheld.matches ? 7 : 0)}" fill="${COLOR[rel(p)]}" stroke="#fffdf0" stroke-width="4" paint-order="stroke">${label(p)}</text>`;
 // A wedge on the hex side the plane is facing.
 const nose = (h, c, x, y) => `<path transform="translate(${x} ${y}) rotate(${ang(h)})" d="M25 -12L37 0L25 12Z" fill="${c}"/>`;
 // Planes sharing a hex are drawn smaller, side by side or in a ring.
@@ -339,8 +341,9 @@ function drawChart() {
   for (const [lo, hi, plus] of ROWS) {
     const row = all.map(BM.move).filter(m => (m.num >= lo && m.num <= hi) || m.num === plus);
     if (!row.length) continue;
-    if (lo === 1) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Stall: 1 in 3 falls into a spin</div>`;
-    if (lo === 6) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Normal flight</div>`;
+    if (lo === 1 && handheld.matches) html += `<div class="aside" style="grid-area:${line}/1/auto/span ${wide}">Stall: 1 in 3 falls into a spin</div>`;
+    else if (lo === 1) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Stall: 1 in 3 falls into a spin</div>`;
+    if (lo === 6 && !handheld.matches) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Normal flight</div>`;
     if (lo >= 27 && !ruled) { ruled = true; html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Restricted</div>`; }
     html += row.map(m => { const ok = on && L.ok.includes(m.code); return `<button class="mv" style="grid-area:${line}/${place(m)}" data-c="${m.code}"${ok && ask === m.code ? ' data-ask' : ''} aria-disabled="${!ok}" aria-pressed="${S.sel === m.code}">${mini(m.code)}${m.code}</button>`; }).join(''); line++;
   }
@@ -357,7 +360,7 @@ function drawChart() {
   else if (L.forced === 'spin') w.textContent = 'You are in a spin. You recover on a roll of 3 or more.';
   else if (S.sel) { const m = BM.move(S.sel); w.textContent = `Speed ${m.speed}, ${BM.gliding(me()) ? 'gliding, no fuel used' : `uses ${m.speed} fuel`}.${m.stall ? ' This is a stall: it falls into a spin on a roll of 5 or 6.' : ''} ${oddsLine(S.sel)}`; }
   else if (lesson() && !lesson().free) w.textContent = '';
-  else w.textContent = S.game.over ? '' : 'Faded maneuvers are not legal this turn. Tap one to see why.';
+  else w.textContent = S.game.over ? '' : handheld.matches ? 'Tap a faded maneuver to see why it isn\'t legal.' : 'Faded maneuvers are not legal this turn. Tap one to see why.';
 }
 // Odds for every legal move this turn, worked out once per turn and burst setting.
 let oddsKey = '', oddsNow = {};
@@ -539,9 +542,10 @@ function drawRest() {
   if (S.tail !== null) o.push(`You are tailing ${g.planes[S.tail].pilot.name}. Their next move goes ${way[tailHint()]}.`);
   else if (can.length) o.push(`You can tail one of these planes and see which way it goes next. Your choice stands for this turn. ${can.map(e => `<button data-tail="${e.seat}">Tail ${e.pilot.name}</button>`).join(' ')}`);
   const { see, lead } = S.placing ? { see: g.planes.map(() => []), lead: [] } : AI.links(g, S.tails), name = (i) => g.planes[i].pilot.name, goes = see[S.seat].filter(i => S.orders[i]).map(i => `${name(i)} goes ${way[BM.move(S.orders[i].code).tail]}`), behind = see.flatMap((l, i) => l.includes(S.seat) ? [name(i)] : []), wing = lead.flatMap((l, i) => l === S.seat ? [name(i)] : []);
-  if (goes.length) o.push(`You are behind ${goes.length > 1 ? 'friends' : 'a friend'} and can see the next move: ${list(goes)}.`);
-  if (wing.length) o.push(`${list(wing)} ${wing.length > 1 ? 'are' : 'is'} flying in formation with you and will usually follow your move.`);
-  if (behind.length) o.push(`${list(behind)} ${behind.length > 1 ? 'are' : 'is'} behind you and will see whether you go left, straight or right.`);
+  const terse = handheld.matches; // a phone has no room for whole sentences here
+  if (goes.length) o.push(terse ? `Next move you can see: ${list(goes)}.` : `You are behind ${goes.length > 1 ? 'friends' : 'a friend'} and can see the next move: ${list(goes)}.`);
+  if (wing.length) o.push(terse ? `In formation, usually follow${wing.length > 1 ? '' : 's'} you: ${list(wing)}.` : `${list(wing)} ${wing.length > 1 ? 'are' : 'is'} flying in formation with you and will usually follow your move.`);
+  if (behind.length) o.push(terse ? `Behind you, will see which way you go: ${list(behind)}.` : `${list(behind)} ${behind.length > 1 ? 'are' : 'is'} behind you and will see whether you go left, straight or right.`);
   if (after.length) o.push(`${list(after)} ${after.length > 1 ? 'are in position to tail you and may' : many() ? 'is in position to tail you and may' : 'is tailing you and will'} see whether you go left, straight or right.`);
   t.hidden = !!g.over || !!me().out || !o.length; t.innerHTML = o.map(x => `<div>${x}</div>`).join('');
   $('status').textContent = S.placing ? 'Choose where you start' : S.replay ? 'Watching a replay' : busy ? 'Planes are moving' : g.over ? `The ${many() ? 'fight' : 'duel'} is over` : me().out ? `Turn ${g.turn}: the fight goes on without you` : `Turn ${g.turn}: choose your maneuver`;
@@ -563,7 +567,16 @@ function drawCoach() {
   el.innerHTML = `<h2>${c.title} <small>${S.card + 1} of ${n}</small></h2><p>${typeof c.text === 'function' ? c.text(fired) : c.text}</p>${c.want || c.free ? '' : '<div><button id="cNext" class="main">Next</button></div>'}`;
   if ($('cNext')) { $('cNext').disabled = busy; $('cNext').onclick = () => { S.card++; draw(); }; }
 }
-function draw() { drawCoach(); drawMap(); drawChart(); drawCards(); drawStandings(); drawLog(); drawRest(); report(); drawGoal(); alarm(); aim(); }
+function draw() { $('fight').classList.toggle('over', !!S.game.over && !S.replay); drawCoach(); drawMap(); drawChart(); drawCards(); drawStandings(); drawLog(); drawRest(); report(); drawGoal(); alarm(); aim(); fold();
+  const ask = $('chart').querySelector('[data-ask]'); if (ask && handheld.matches && S.sel === null) ask.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
+}
+// On a phone the report shows its first lines, and a tap opens the rest.
+function fold() { const el = $('report'); el.classList.remove('open', 'cut'); el.classList.toggle('cut', handheld.matches && el.scrollHeight > el.clientHeight + 4); }
+$('report').addEventListener('click', (e) => { if (e.target.closest('button') || !$('report').classList.contains('cut')) return; $('report').classList.toggle('open'); $('report').scrollTop = 0; });
+handheld.addEventListener('change', () => { if (S && !$('fight').hidden && !busy) draw(); });
+function more(open) { $('tools').classList.toggle('open', open); $('moreBtn').setAttribute('aria-expanded', open); }
+$('moreBtn').onclick = () => more(!$('tools').classList.contains('open'));
+addEventListener('click', (e) => { if (!e.target.closest('#moreBtn')) more(false); });
 
 // ---------- Turns ----------
 // Enemies the player may tail this turn, leaving out any that would close a circle.
@@ -816,7 +829,7 @@ addEventListener('pointerover', (e) => {
 document.documentElement.addEventListener('pointerleave', () => { if (tipFor && tipFor.dataset.c) preview(null); hideTip(); });
 addEventListener('focusin', (e) => { const el = e.target.matches(':focus-visible') && e.target.closest(TIP); if (el) showTip(el); });
 addEventListener('focusout', hideTip); addEventListener('scroll', hideTip, true); addEventListener('pointerdown', hideTip, true);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideTip(); more(false); } });
 // ---------- Pointing at the map ----------
 // What a hex holds, using only what the player may know. Returns '' for an ordinary hex.
 const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
@@ -888,14 +901,26 @@ $('map').addEventListener('pointerleave', leaveMap);
 // A tap shows the same information. The next touch anywhere hides it.
 $('map').addEventListener('click', (e) => { if (S.placing) { const h = !panned && hexAt(e); if (h) moveStart(h.q, h.r); } if (!panned && e.pointerType && e.pointerType !== 'mouse') pointMap(e, true); });
 addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') leaveMap(); }, true);
-let drag = null, panned = false;
-$('map').addEventListener('pointerdown', (e) => { panned = false; drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; $('map').setPointerCapture(e.pointerId); });
+let drag = null, panned = false; const fingers = new Map(); let pinch = null;
+// Two fingers zoom the map around the point between them, and move it along.
+const span = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function startPinch() {
+  leaveMap(); cancelAnimationFrame(camRaf); if (mode !== 'hand') setMode('hand'); drag = null; panned = true;
+  const s = span(), v = $('map').viewBox.baseVal, box = $('map').getBoundingClientRect(), k = v.width / box.width;
+  pinch = { d: s.d, w: v.width, h: v.height, px: v.x + (s.x - box.left) * k, py: v.y + (s.y - box.top) * k };
+}
+function movePinch() {
+  const s = span(), box = $('map').getBoundingClientRect(), w = Math.min(full.w * 1.3, Math.max(240, pinch.w * pinch.d / s.d)), h = w * pinch.h / pinch.w, k = w / box.width;
+  setCam({ x: pinch.px + (box.width / 2 - (s.x - box.left)) * k, y: pinch.py + (box.height / 2 - (s.y - box.top)) * k, w, h });
+}
+$('map').addEventListener('pointerdown', (e) => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) startPinch(); if (fingers.size > 1) return; panned = false; drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; $('map').setPointerCapture(e.pointerId); });
 $('map').addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch) { if (fingers.size > 1) movePinch(); return; }
   if (!drag) { if (e.pointerType === 'mouse') pointMap(e); return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (mode !== 'hand' && Math.hypot(dx, dy) < 6) return;
   leaveMap(); cancelAnimationFrame(camRaf); if (mode !== 'hand') setMode('hand'); const k = $('map').viewBox.baseVal.width / $('map').clientWidth;
   setCam({ ...cam, x: cam.x - dx * k, y: cam.y - dy * k }); if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) panned = true; Object.assign(drag, { x: e.clientX, y: e.clientY });
 });
-for (const t of ['pointerup', 'pointercancel']) $('map').addEventListener(t, () => { drag = null; });
+for (const t of ['pointerup', 'pointercancel']) $('map').addEventListener(t, (e) => { drag = null; fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; });
 const mapSize = new ResizeObserver(() => { if (cam && $('map').clientWidth) setCam(cam); }); mapSize.observe($('mapbox'));
 $('chart').addEventListener('click', (e) => {
   const b = e.target.closest('[data-c]'); if (!b || busy || S.game.over) return;

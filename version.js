@@ -4,6 +4,8 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.5.0', what: ['The game now fits phones, upright or sideways. The map is bigger, every maneuver is on screen without scrolling sideways, and Commit stays at the bottom where your thumb is.',
+      'Pinch the map to zoom and drag it to look around. On phones and tablets, the buttons at the top of a fight are now under More.'] },
     { v: '1.4.0', what: ['Choose how hard it is: Cadet, Veteran or Ace, in the campaign and in single missions. It changes who you meet and how likely you are to live through a crash. Your plane and the dice work the same on every level.',
       'In a campaign you can change it between missions. Campaigns already under way carry on as Veteran, which is how the game has played so far.'] },
     { v: '1.3.1', what: ['The card with a maneuver\'s details no longer covers your plane or the places you could fly to. It finds a free spot and stays there while you compare maneuvers.'] },
