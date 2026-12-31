@@ -28,11 +28,10 @@ jobs:
         with:
           node-version: 24
       - run: node test.js
-      # Only the game itself goes on the site. Notes, tests and tools stay behind.
-      - name: Collect the game files
-        run: |
-          mkdir dist
-          cp index.html planes.js engine.js ai.js scenarios.js aces.js names.js tutorial.js report.js store.js battles.js ui.js dist/
+      # Only the game itself goes on the site, as one page. Notes, tests and tools stay behind.
+      # This stops when the game changed but its version number didn't go up.
+      - name: Build the page
+        run: node tools/build.js dist https://pdxpuck.github.io/blue-max
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

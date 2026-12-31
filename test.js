@@ -152,6 +152,12 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   }
   const fixed = ai('DR1', 'ace', { fixed: true, name: 'X' }); assert.deepStrictEqual(Ac.cast([fixed], { guests: true, rand: () => 0 })[0], fixed);
 }
+{ // Versions: numbers go down the list, the built page is whole, and a changed page needs a higher number.
+  const V = require('./version.js'), Bd = require('./tools/build.js'); assert(/^\d+\.\d+\.\d+$/.test(V.NOW) && V.NEWS.every((n, i) => n.what.length && (!i || V.newer(V.NEWS[i - 1].v, n.v))));
+  assert(V.newer('0.10.0', '0.9.9') && V.newer('1.0.0', '0.9.9') && !V.newer('0.9.0', '0.9.0') && !V.newer('0.9.0', '0.9.1') && !V.newer(undefined, '0.9.0') && !V.newer('<b>', '0.9.0'));
+  const page = Bd.page(); assert(page.includes("v: '" + V.NOW + "'") && page.includes('function checkNewer'));
+  assert(Bd.refuse('new', '0.9.0', { v: '0.9.0', html: 'old' }) && Bd.refuse('new', '0.8.0', { v: '0.9.0', html: 'old' })); assert.equal(Bd.refuse('new', '0.9.1', { v: '0.9.0', html: 'old' }), ''); assert.equal(Bd.refuse('same', '0.9.0', { v: '0.9.0', html: 'same' }), ''); assert.equal(Bd.refuse('new', '0.9.0', null), '');
+}
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
 // Each one is also replayed from its records, and its report has to rebuild it exactly.
 const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));

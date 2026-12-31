@@ -1,0 +1,16 @@
+'use strict';
+// The version of the game, and what changed. Raise it with every change to the game: the site refuses a changed page with an old number.
+// Third number: small updates. Second number: big additions. 1.0.0 is the first campaign version.
+const Version = (() => {
+  // Newest first. The top one is the version you are running.
+  const NEWS = [
+    { v: '0.9.0', what: ['The game now has version numbers. You see this one on every screen and in problem reports, and the game tells you when a newer one is out.',
+      '33 real aces to meet, pick by name or fly as, with their own flying styles and paint. One of them is only ever an enemy.',
+      'Save up to five finished battles, watch them again and share them.', 'Choose where you start, in your own area or anywhere on the map.', 'A start page and a guided first duel.', 'Smoke and fire are easier to tell from the woods below.'] },
+  ];
+  const nums = (v) => /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : null;
+  // Whether version a is newer than b. False when either isn't a version number.
+  function newer(a, b) { const x = nums(a), y = nums(b); if (!x || !y) return false; const k = [0, 1, 2].find(i => x[i] !== y[i]); return k !== undefined && x[k] > y[k]; }
+  return { NOW: NEWS[0].v, NEWS, newer };
+})();
+if (typeof module !== 'undefined') module.exports = Version;

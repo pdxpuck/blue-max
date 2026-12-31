@@ -705,7 +705,7 @@ function drawHome() {
   const g = S && S.game, scene = S && Scenarios.get(S.setup.scenario), worth = g && (S.history.length || scene || S.setup.scenario === null), name = scene ? scene.name : 'Your own fight';
   const item = (id, title, text, x = '') => `<button data-go="${id}" ${x}>${title}<small>${text}</small></button>`;
   $('menu').innerHTML = (worth ? item('fight', g.over ? 'Look back at your last fight' : 'Continue your fight', `${name}, ${g.over ? `finished in ${g.turn - 1} turns` : `turn ${g.turn}`}, flying the ${BM.P[me().type].name}`, `class="wide${g.over ? '' : ' lead'}"`) : '')
-    + item('scenario', 'Single dogfight', `Fly one mission. Choose from ${Scenarios.LIST.length} stories, from January 1917 to the last weeks of the war.`, `class="big${worth && !g.over ? '' : ' lead'}"`)
+    + item('scenario', 'Single dogfight', `Fly one mission. Choose from ${Scenarios.LIST.length} stories, from early 1917 to the last weeks of the war.`, `class="big${worth && !g.over ? '' : ' lead'}"`)
     + item('campaign', 'Campaign', 'Follow one pilot through the war. Not ready yet.', 'class="big" disabled') + item('tutorial', 'Tutorial', 'Learn to move, shoot and tail in one short guided duel') + item('own', 'Build your own fight', 'Pick the planes, the pilots and the odds') + item('battles', 'Saved battles', 'Watch your best fights again, or share them') + item('help', 'How to play', 'The rules in brief');
   $('picksHome').innerHTML = [['mirror', 'An even one-on-one, and the easiest place to start.'], ['photos', 'Bring the camera plane home, or stop it.'], ['alone', 'You, a red triplane and three enemies.']].map(([id, t]) => { const s = Scenarios.get(id); return `<button data-scene="${id}">${s.name}<small>${s.date}. ${t}</small></button>`; }).join('');
 }
@@ -950,6 +950,21 @@ $('form').addEventListener('click', (e) => {
   if (d.size) { resize('mine', +d.size); resize('foes', +d.size); } else if (d.add) resize(d.add, rows[d.add].length + 1); else if (d.drop) { const [t, k] = d.drop.split(','); rows[t].splice(+k, 1); } else return;
   drawForm(); const again = $('form').querySelector(d.size ? `[data-size="${d.size}"]` : `[data-add="${d.add || d.drop.split(',')[0]}"]`); if (again) again.focus();
 });
+// ---------- Version ----------
+// Version.NOW comes with the code in this page, so it is what is really running. version.json on the site says what the newest one is.
+for (const b of document.querySelectorAll('.ver')) { b.textContent = 'v' + Version.NOW; b.setAttribute('aria-label', `Version ${Version.NOW}. What's new`); b.onclick = () => $('news').showModal(); }
+$('newsList').innerHTML = Version.NEWS.map((n, i) => `<h3>v${n.v}${i ? '' : ', the one you are playing'}</h3><ul>${n.what.map(t => `<li>${t}</li>`).join('')}</ul>`).join('');
+$('newsOk').onclick = () => $('news').close();
+let asked = 0;
+async function checkNewer() {
+  if (!/^http/.test(location.protocol) || Date.now() - asked < 6e5) return; asked = Date.now();
+  try {
+    const r = await fetch('version.json?' + asked, { cache: 'no-store' }), v = r.ok && (await r.json()).version; if (!Version.newer(v, Version.NOW)) return;
+    for (const b of document.querySelectorAll('.newer')) { b.hidden = false; b.textContent = `Update to v${v}`; b.dataset.tip = 'Loads the new version. Your fight is kept'; b.onclick = update; }
+  } catch (e) {} // offline, or a copy without a version file
+}
+async function update() { save(); try { await fetch(location.pathname + location.search, { cache: 'reload' }); } catch (e) {} location.reload(); }
+checkNewer(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewer(); });
 // ---------- Problem reports ----------
 const oops = []; addEventListener('error', (e) => { if (oops.length < 5) oops.push(`${e.message} (${String(e.filename).split('/').pop()}:${e.lineno})`); });
 let packed = '';
@@ -959,7 +974,7 @@ function writeReport() {
 Fight: ${S.game.planes.map(p => `${who(p)} in ${BM.P[p.type].name} (${p.side}${p.pilot.level ? ', ' + p.pilot.level : ''})`).join('; ')}. Rules: ${RULES[S.game.rules].split(':')[0]}, fuel x${S.setup.fuel}
 ${Scenarios.get(S.setup.scenario) ? `Scenario: ${Scenarios.get(S.setup.scenario).name}\n` : ''}Turns flown: ${S.history.length}${view === null ? '' : `, looking back at turn ${S.history[view].turn}`}${S.game.over ? ', fight over' : ''}
 Under the map: ${plain($('report').innerHTML.replace(/<button.*?<\/button>/g, '').replace(/<\/(p|h2|button)>/g, ' ')).replace(/\s+/g, ' ').trim()}
-Game version: ${document.lastModified}
+Game version: v${Version.NOW}
 Browser: ${navigator.userAgent}, window ${innerWidth}x${innerHeight}${oops.length ? '\nErrors: ' + oops.join('; ') : ''}\n
 Duel data, please keep this part:\n${packed}\n`;
 }

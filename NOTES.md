@@ -147,6 +147,13 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Göring: historynet.com and theaerodrome.com forum. The month he changed from Albatros D.III to D.V is our estimate.
 - Lothar von Richthofen: Eduard, aviationfilm.com and ipmsstockholm.se. Udet's D.III: Eduard kit 8256.
 
+## Versions (JT, 2026-12-31)
+- version.js holds the number and the What's new list. Every screen shows it (number only, no date), and so does a problem report.
+- Started at 0.9.0. The first campaign version is 1.0.0. The third number is for small updates.
+- Raise it with every change to the game. The deploy compares the new page with the live one and stops if it changed without a higher number.
+- The site is one page with all scripts inside (tools/build.js), so the number always matches the code that is running.
+- The page asks the site for version.json now and then, and offers an update button when a newer version is out.
+
 ## Hosting (2026-12-30)
 - Code: https://github.com/pdxpuck/blue-max. JT approved making it public on 2026-12-30.
 - A push to main tests the game and puts it on https://pdxpuck.github.io/blue-max/
