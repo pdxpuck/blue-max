@@ -120,7 +120,7 @@ const still0 = () => still.matches;
 function setCam(c) {
   const m = $('map'), a = (m.clientWidth || 1) / (m.clientHeight || 1); cam = c;
   const w = Math.max(c.w, c.h * a), h = w / a;
-  m.setAttribute('viewBox', `${c.x - w / 2} ${c.y - h / 2} ${w} ${h}`);
+  m.setAttribute('viewBox', `${c.x - w / 2} ${c.y - h / 2} ${w} ${h}`); if (tipFor && tipFor.dataset.c) placeMove(tipFor);
 }
 function glide(c) {
   cancelAnimationFrame(camRaf); if (!cam || still0()) return setCam(c);
@@ -764,15 +764,42 @@ $('zfit').onclick = () => setMode('fit'); $('zall').onclick = () => setMode('all
 $('map').addEventListener('wheel', (e) => { e.preventDefault(); leaveMap(); zoomBy(e.deltaY > 0 ? 1.18 : .85); }, { passive: false });
 // Hover and keyboard focus: a tip for every control, and a map preview for legal maneuvers.
 const TIP = '[data-c],[data-tip],[data-burst]'; let tipFor = null;
+// The card with a maneuver's details. It must never hide the player's plane, any hex a legal maneuver flies through or ends in, or another maneuver
+// button, and it should stay put while the player compares maneuvers. So it goes to a corner of the map that is free of all of
+// them, elsewhere on the map if no corner is, or next to the map, and it only moves when its place is no longer free.
+let spot = null, tall = { key: '' };
+function placeMove(el) {
+  const t = $('tip'), map = $('map'), m = map.getScreenCTM(), box = $('mapbox').getBoundingClientRect(), p = me(), k = m.a, w = t.offsetWidth, gap = 8;
+  // Room for the longest text of this turn, so the place suits every maneuver.
+  const key = [S.game.turn, S.game.rng, S.bursts, S.tail, w].join();
+  if (tall.key !== key) { const now = t.innerHTML; let h = 0; for (const b of $('chart').querySelectorAll('[data-c]')) { t.innerHTML = moveTip(b.dataset.c); h = Math.max(h, t.offsetHeight); } t.innerHTML = now; tall = { key, h }; }
+  const h = tall.h, dot = (q, r) => { const [x, y] = pos(q, r); return [x * k + m.e, y * m.d + m.f]; }, hexes = (l) => [...new Map(l.map(x => [x.join(), dot(...x)])).values()];
+  const mine = hexes([[p.q, p.r], ...myMoves().ok.flatMap(c => { const f = BM.fly(p.q, p.r, p.h, c); return [...f.path, [f.q, f.r]]; })]), others = hexes(S.game.planes.filter(x => x !== p && !x.out).map(x => [x.q, x.r]));
+  const hit = (l, x, y, R1) => l.filter(([a, b]) => Math.hypot(a - Math.max(x, Math.min(x + w, a)), b - Math.max(y, Math.min(y + h, b))) < R1).length;
+  const x0 = Math.max(box.left, 0) + gap, x1 = Math.min(box.right, innerWidth) - w - gap, y0 = Math.max(box.top, 0) + gap, y1 = Math.min(box.bottom, innerHeight) - h - gap, under = $('zoom').getBoundingClientRect();
+  const free = (s) => !hit(mine, s.x, s.y, R * k * 1.15), fits = (s) => s.x >= gap - 1 && s.y >= gap - 1 && s.x + w <= innerWidth - gap + 1 && s.y + h <= innerHeight - gap + 1;
+  const onMap = (s) => s.x >= x0 - 1 && s.x <= x1 + 1 && s.y >= y0 - 1 && s.y <= y1 + 1, chart = [...$('chart').querySelectorAll('[data-c]')].map(b => b.getBoundingClientRect()), onChart = (s) => chart.some(c => c.right > s.x && c.left < s.x + w && c.bottom > s.y && c.top < s.y + h);
+  const put = (s) => { spot = s; t.style.left = s.x + 'px'; t.style.top = s.y + 'px'; };
+  const e = el.getBoundingClientRect(), over = (s) => e.right > s.x && e.left < s.x + w && e.bottom > s.y && e.top < s.y + h; // tight: a small screen full of maneuvers
+  if (spot && fits(spot) && free(spot) && (spot.tight ? !over(spot) : !onChart(spot)) && (onMap(spot) || spot.off)) return put(spot);
+  const top = Math.max(y0, Math.min(under.bottom + gap, y1)), l = [];
+  if (x1 >= x0 && y1 >= y0) {
+    l.push({ x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0, y: y0 }, { x: x1, y: top });
+    for (let a = 0; a <= 12; a++) for (let b = 0; b <= 12; b++) l.push({ x: x0 + (x1 - x0) * a / 12, y: y0 + (y1 - y0) * b / 12 });
+  }
+  const good = l.filter(s => free(s) && !onChart(s)), corner = good.filter(s => l.indexOf(s) < 4), pool = corner.length ? corner : good;
+  if (pool.length) return put(pool.map(s => [hit(others, s.x, s.y, R * k), s]).sort((a, b) => a[0] - b[0])[0][1]);
+  // Beside the map: under it, over it, or under or over the maneuvers.
+  const c = $('panel').getBoundingClientRect(), side = [[box.left + gap, box.bottom + gap], [box.right - w - gap, box.bottom + gap], [box.left + gap, box.top - h - gap], [c.left + gap, c.bottom + gap], [c.right - w - gap, c.bottom + gap], [c.left + gap, c.top - h - gap], [box.left + gap, innerHeight - h - gap], [e.left, e.top - h - gap], [e.left, e.bottom + gap]].map(([x, y]) => ({ x: Math.max(gap, Math.min(innerWidth - w - gap, x)), y, off: true })).filter(fits);
+  const tight = side.find(s => free(s) && !over(s)); if (tight) tight.tight = onChart(tight);
+  put(side.find(s => free(s) && !onChart(s)) || tight || side.sort((a, b) => hit(mine, a.x, a.y, R * k) - hit(mine, b.x, b.y, R * k))[0] || { x: gap, y: gap, off: true });
+}
 function showTip(el) {
   if (!el || busy && el.dataset.c) return hideTip();
   const t = $('tip'); tipFor = el;
   if (el.dataset.c) t.innerHTML = moveTip(el.dataset.c); else if (el.dataset.burst) t.innerHTML = burstTip(+el.dataset.burst); else t.textContent = el.dataset.tip;
-  t.hidden = false; const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
-  const box = $('mapbox').getBoundingClientRect(), panel = $('panel').getBoundingClientRect();
-  if (el.dataset.c && panel.left >= box.right) { // beside the chart, in the map's corner, so it never covers other maneuvers
-    t.style.left = box.right - w - 8 + 'px'; t.style.top = Math.max(8, Math.min(box.bottom, innerHeight) - h - 8) + 'px'; return;
-  }
+  t.classList.toggle('move', !!el.dataset.c); t.hidden = false; if (el.dataset.c) return placeMove(el);
+  const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
   t.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   t.style.top = (r.top - h - 8 > 4 ? r.top - h - 8 : Math.min(innerHeight - h - 8, r.bottom + 8)) + 'px';
 }

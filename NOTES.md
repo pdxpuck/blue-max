@@ -129,6 +129,8 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Not in yet: promotions (goes with the sergeant idea above) and special skills.
 
 ### Medals, offers and news (built 2026-12-31, v1.1.0)
+- Later, not now (JT, 2026-12-31): the log and medals will outgrow the headquarters page and need a popup or page of their own.
+  Suggested: a service record page for your pilot with medals, mission log and victories, and only the latest medal and mission on headquarters.
 - Medals (MEDALS and STEPS in campaign.js) come at a victory count. Real awards weren't automatic, so the counts are ours, set close to known cases:
   - Pour le Merite: 8 at first, about 16 to 20 in early 1917, about 30 by the end (Wikipedia, Pour le Merite). Ours: 16, 20 from April 1917, 25 from April 1918, 30 from August 1918.
     Wolff got it with 29 and Loewenhardt with 24. Hohenzollern: Boelcke at 6, Wolff and Loewenhardt at about 20. Ours: 12. The Iron Cross counts (1 and 4) are our guess.
