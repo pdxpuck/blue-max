@@ -93,6 +93,13 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   - Real pilots' fates are left to chance, not history. Planes still keep to the dates they served: no Dr.I in 1915.
   - Players choose who they fly for. That sets their planes and perhaps their start date: Americans came late, so they would start later.
   - Aces come before the campaign, because the regular game needs them too.
+- Agreed with JT (2026-12-31):
+  - Flying as another pilot during hospital or prison is optional, and those kills go to that pilot, so the time out still costs you.
+  - You choose a country first. It sets your planes and start date. Campaigns start in January 1917 at the earliest, because
+    the 19 planes cover nothing before that. Going back to 1915 needs sheets for earlier planes.
+  - Americans start around spring 1918 with the Nieuport 28, or in 1917 with the Lafayette Escadrille (French service) and then
+    transfer to a U.S. squadron in 1918.
+  - The leaderboard shows kills per month beside the total, so a late start is a fair one.
 - A roster entry must fit both kinds of pilot from the start: id, name, side, service, squadron (with dates), planes flown,
   skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
 - The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
