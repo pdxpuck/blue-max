@@ -1161,7 +1161,8 @@ $('account').addEventListener('click', async (e) => {
 // Two campaigns went different ways. The player sees both and picks. Closing the window leaves both as they are.
 function chooseCampaign(text, o) {
   const tell = (t) => { try { const l = JSON.parse(t), c = Campaign.upgrade(JSON.parse(l[0])); if (!c) return 'No campaign'; const e = Campaign.me(c); return `${esc(e.name)}<small>${c.over ? 'War over' : Campaign.say(c.mission ? c.mission.day : c.day)}. ${e.sorties} mission${e.sorties === 1 ? '' : 's'} flown, ${e.kills} ${e.kills === 1 ? 'victory' : 'victories'}.</small>`; } catch (err) { return 'A campaign'; } };
-  $('two').innerHTML = `<button data-keep="here"><small>On this device</small>${tell(text)}</button><button data-keep="account"><small>In your account, from your ${esc(o.device || 'other device')}, ${new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</small>${tell(o.text)}</button>`;
+  $('two').innerHTML = `<button data-keep="here"><small>On this device</small>${tell(text)}</button><button data-keep="account"><small>${o.old ? 'From the old address' : `In your account, from your ${esc(o.device || 'other device')}, ${new Date(o.at).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}`}</small>${tell(o.text)}</button>`;
+  $('clWhy').textContent = `${o.old ? 'There is a campaign on this device, and another one came from the game\'s old address.' : 'This device and your account have both moved on since they last matched.'} Only one of these can continue. The other is replaced for good.`; $('clLater').textContent = o.old ? 'Keep the one here' : 'Decide later';
   return new Promise((done) => { const d = $('clash'); d.returnValue = ''; $('account').close(); d.showModal(); d.addEventListener('close', () => done(['here', 'account'].includes(d.returnValue) ? d.returnValue : null), { once: true }); });
 }
 $('two').addEventListener('click', (e) => { const b = e.target.closest('[data-keep]'); if (b) $('clash').close(b.dataset.keep); }); $('clLater').onclick = () => $('clash').close('');
@@ -1177,10 +1178,18 @@ function startAccount() {
   drawWho(); if (Account.on && location.hash === '#account') openAccount();
 }
 
+// Somebody arrives from the game's old address with their saves in the link. Only that page may send them.
+async function unload() {
+  const link = location.hash.slice(7), from = document.referrer.startsWith(Moving.OLD + '/'); history.replaceState(null, '', location.pathname + location.search);
+  const say = (t, p, again) => { $('mvT').textContent = t; $('mvText').textContent = p; $('mvAgain').hidden = !again; $('mvAgain').href = Moving.AGAIN; $('moved').showModal(); };
+  try { if (!from) throw 0; const got = await Moving.take(link, (here, text) => chooseCampaign(here, { text, old: true })); got.forEach(arrived); drawHome(); say('Welcome to the new address', got.length ? 'Your saves came along. Everything is as you left it.' : 'Everything you had is already here.'); }
+  catch (e) { say('Your saves are still at the old address', e.full ? 'This browser has no room for them here. Delete a saved battle, then try again.' : 'They could not be brought along this time. Nothing is lost.', true); }
+}
+$('mvOk').onclick = () => $('moved').close();
 function start(data) {
   let old = null; try { old = Store.upgrade(data); } catch (e) {} old = old || Store.load();
   resume(old);
-  route(); startAccount();
+  const bring = /^#bring=/.test(location.hash) && unload(); route(); if (bring) bring.then(startAccount); else startAccount();
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S ? { ...Report.slim(S), draft: S.draft } : null);

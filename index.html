@@ -41,7 +41,7 @@ button:disabled{opacity:.4;cursor:default}
 #home footer{color:var(--dim);font-size:14px}#home footer a{color:var(--blue)}#home footer p{margin:0 0 6px}#home .studio{font-size:16px}#home .studio a{font:600 22px 'Barlow Condensed',Barlow,sans-serif;color:var(--ink);margin-inline-end:8px}
 #replaces{margin:0 0 10px;color:var(--warn);font-size:15px}
 @media(max-width:640px){#menu button{grid-column:1/-1}#menu .big{font-size:22px;padding:14px;min-height:0}#sky{height:250px;width:560px;left:auto;right:-30px}#menu .big small{font-size:15px}#hero{height:auto;min-height:0;padding:165px 0 20px;border-radius:0}#hero::after{background:linear-gradient(180deg,#1b1e1a00 0,#1b1e1a22 120px,#1b1e1a 215px)}.pitch{position:relative;inset:auto;margin:0 16px}.pitch p{font-size:17px}}
-.ver{min-width:44px;padding:0 6px;background:none;border-color:transparent;color:var(--dim);font-size:15px}header .ver{margin-inline-start:-14px}.newer{background:var(--warn);border-color:var(--warn);color:#1b1e1a}.newer[hidden],#aimBtn[hidden]{display:none}.vers{position:absolute;z-index:2;top:10px;right:12px;display:flex;gap:6px}.vers{max-width:calc(100% - 24px)}#who{background:var(--ink);color:#1b1e1a;border-color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#who.warn{background:var(--warn);border-color:var(--warn)}#google{display:inline-flex;align-items:center;gap:12px;background:#fff;color:#1f1f1f;border-color:#747775;font-weight:500;margin:6px 0 12px}#google svg{width:20px;height:20px}#account p{margin:8px 0}#account small{color:var(--dim);font-size:14px;display:block}#account label{display:grid;gap:4px;margin:12px 0 6px;font-size:15px;color:var(--dim)}#account input{width:100%;font:600 17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px}#acSaid{color:var(--warn);min-height:22px}#acSaid:empty{min-height:0}#account .plain{background:none;color:var(--dim);font-size:15px;padding:0 8px}#two{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:14px 0}#two button{text-align:start;padding:12px 14px;line-height:1.35}#two small{display:block;font-weight:500;color:var(--dim)}#hq .cloud{color:var(--dim);font-size:14.5px;text-align:center;margin:14px 0 0}#hq .cloud button{background:none;font-size:14.5px;min-height:40px;margin-inline-start:6px}
+.ver{min-width:44px;padding:0 6px;background:none;border-color:transparent;color:var(--dim);font-size:15px}header .ver{margin-inline-start:-14px}.newer{background:var(--warn);border-color:var(--warn);color:#1b1e1a}.newer[hidden],#aimBtn[hidden]{display:none}.vers{position:absolute;z-index:2;top:10px;right:12px;display:flex;gap:6px}.vers{max-width:calc(100% - 24px)}#who{background:var(--ink);color:#1b1e1a;border-color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#who.warn{background:var(--warn);border-color:var(--warn)}#google{display:inline-flex;align-items:center;gap:12px;background:#fff;color:#1f1f1f;border-color:#747775;font-weight:500;margin:6px 0 12px}#google svg{width:20px;height:20px}#account p{margin:8px 0}#account small{color:var(--dim);font-size:14px;display:block}#account label{display:grid;gap:4px;margin:12px 0 6px;font-size:15px;color:var(--dim)}#account input{width:100%;font:600 17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px}#acSaid{color:var(--warn);min-height:22px}#acSaid:empty{min-height:0}#account .plain{background:none;color:var(--dim);font-size:15px;padding:0 8px}#two{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:14px 0}#two button{text-align:start;padding:12px 14px;line-height:1.35}#two small{display:block;font-weight:500;color:var(--dim)}#mvAgain{color:var(--blue);align-self:center;padding:10px}#mvAgain[hidden]{display:none}#hq .cloud{color:var(--dim);font-size:14.5px;text-align:center;margin:14px 0 0}#hq .cloud button{background:none;font-size:14.5px;min-height:40px;margin-inline-start:6px}
 .vers .ver{background:#1b1e1acc;color:var(--ink);padding:0 12px}#newsList{margin:12px 0}#newsList ul{margin:4px 0 16px;padding-inline-start:20px}#newsList li{margin-bottom:6px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px}
 #status{flex:1 1 240px;font-weight:600;color:var(--warn)}
@@ -241,9 +241,13 @@ button,select,summary,label{touch-action:manipulation}.go{display:flex;gap:10px;
   <h2 id="acT"></h2><div id="acBody"></div><p id="acSaid" role="status" aria-live="polite"></p>
   <div class="go" id="acGo"></div>
 </dialog>
+<dialog id="moved" aria-labelledby="mvT">
+  <h2 id="mvT"></h2><p id="mvText"></p>
+  <div class="go"><a id="mvAgain" hidden>Try again</a><button class="main" id="mvOk">Good</button></div>
+</dialog>
 <dialog id="clash" aria-labelledby="clT">
   <h2 id="clT">Which campaign do you want to keep?</h2>
-  <p>This device and your account have both moved on since they last matched. Only one of these can continue. The other is replaced for good.</p>
+  <p id="clWhy">This device and your account have both moved on since they last matched. Only one of these can continue. The other is replaced for good.</p>
   <div id="two"></div>
   <div class="go"><button id="clLater">Decide later</button></div>
 </dialog>
@@ -300,6 +304,7 @@ button,select,summary,label{touch-action:manipulation}.go{display:flex;gap:10px;
 <script src="auth-lib.js"></script>
 <script src="report.js"></script>
 <script src="store.js"></script>
+<script src="moving.js"></script>
 <script src="battles.js"></script>
 <script src="campaign.js"></script>
 <script src="hq.js"></script>

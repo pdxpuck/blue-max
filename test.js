@@ -280,6 +280,17 @@ assert.deepStrictEqual(J(St.upgrade(J(R.slim(last)))), J(last));
 // Saved battles: whatever the game writes reads back unchanged, and damaged or hostile ones are refused or made harmless.
 const Bt = require('./battles.js');
 (async () => {
+  // Moving: every save arrives unchanged from the old address, nothing here is lost without asking, and a link made by somebody else can't bring markup.
+  const M = require('./moving.js'), C = require('./campaign.js'), J0 = JSON.stringify, St = require('./store.js'), box = new Map(), was = global.localStorage; Object.defineProperty(global, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => box.has(k) ? box.get(k) : null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) } });
+  const never = () => { throw new Error('asked'); }, war = C.start({ name: "Lt. O'Test", service: 'french', from: '1917-01', squad: C.choices('french', '1917-01')[0], seed: 7, level: 'cadet' }); for (let i = 0; i < 25 && !war.over; i++) (war.mission ? C.rest : C.wait)(war);
+  const l = (...ids) => JSON.stringify(ids.map(i => ({ id: 'b' + i, at: i, title: 'Max & "Co"'.replace(/"/g, ''), data: 'BM1:ab+/=' }))); assert(!M.any(M.all())); St.keepCampaign(war); St.level('ace'); box.set('blue-max-battles', l(2, 1)); box.set('blue-max-duel', JSON.stringify({ history: [1], setup: { brief: war.mission } }));
+  { const f = box.get('blue-max-duel'); box.set('blue-max-duel', J0({ ...JSON.parse(f), draft: { text: '<b>"it broke"' } })); assert.equal(JSON.parse(JSON.parse((await M.read(await M.pack(M.all())))[1])[0]).draft, undefined); box.set('blue-max-duel', f); }
+  const sent = M.all(), link = await M.pack(sent); assert(M.any(sent) && /^[\w.-]+$/.test(link)); box.clear(); assert.deepStrictEqual(await M.take(link, never), ['campaign', 'fight', 'battles']); assert.deepStrictEqual(M.all(), sent); assert.deepStrictEqual(await M.take(link, never), []);
+  St.keepCampaign({ day: 1 }); box.set('blue-max-battles', l(3, 1)); assert.deepStrictEqual(await M.take(link, async () => 'here'), ['battles']); assert.equal(St.campaign().day, 1); assert.deepStrictEqual(JSON.parse(box.get('blue-max-battles')).map(b => b.id), ['b3', 'b2', 'b1']); assert.deepStrictEqual(await M.take(link, async () => 'account'), ['campaign']); assert.equal(St.campaign().day, war.day);
+  const evil = async (x) => assert.rejects(async () => M.take(await M.pack(x), never)), keep = M.all(); for (const bad of ['<img src=x onerror=alert(1)>', 'a" onclick="x', 'a`b']) { await evil([JSON.stringify([JSON.stringify({ name: bad }), null]), sent[1], sent[2]]); await evil([JSON.stringify([JSON.stringify({ [bad]: 1 }), null]), sent[1], sent[2]]); await evil([sent[0], JSON.stringify([null, bad]), sent[2]]); }
+  await evil(['[]']); await evil('x'); await assert.rejects(M.take(link.slice(0, -40), never)); await assert.rejects(M.take('', never)); assert.deepStrictEqual(M.all(), keep); Object.defineProperty(global, 'localStorage', { configurable: true, writable: true, value: was }); console.log('Moving check passed.');
+})().catch((e) => { console.error(e); process.exit(1); });
+(async () => {
   for (const b of done) {
     const s = await Bt.read(Bt.fromLink(Bt.toLink(await Bt.pack(b, { title: 'T', by: 'Me', at: 5 })))); assert.deepStrictEqual(s.history, J(b.history)); assert.deepStrictEqual(s.game, J(b.game)); assert.equal(s.by, 'Me');
   }

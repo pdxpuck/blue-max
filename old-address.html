@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iron &amp; Laurel has moved</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="origin">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1e1a;color:#f1eee2;font:18px/1.5 system-ui,sans-serif}main{padding:24px;max-width:480px}h1{font-size:30px;margin:0 0 10px}a{color:#7db7ea}</style>
+</head>
+<body>
+<main><h1>Iron &amp; Laurel has moved</h1><p id="say">Taking you to the new address.</p><p><a id="go" href="https://ironandlaurel.shellbackstudio.xyz/">ironandlaurel.shellbackstudio.xyz</a></p></main>
+<script src="planes.js"></script>
+<script src="engine.js"></script>
+<script src="report.js"></script>
+<script src="store.js"></script>
+<script src="moving.js"></script>
+<script>
+'use strict';
+// All that is left at the old address. Saves go along once, or again with #again. A shared battle's link goes straight through.
+(async () => {
+  const to = document.getElementById('go').href, h = location.hash, KEY = 'blue-max-moved', saves = Moving.all(); let been = false; try { been = !!localStorage.getItem(KEY); } catch (e) {}
+  if (!Moving.any(saves) || (been && h !== '#again') || /^#battle=/.test(h)) return location.replace(to + (h === '#again' ? '' : h));
+  document.getElementById('say').textContent = 'Taking you and your saves to the new address.'; const link = to + '#bring=' + await Moving.pack(saves); document.getElementById('go').href = link;
+  try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} location.replace(link);
+})().catch(() => { document.getElementById('say').textContent = 'Your saves could not be packed. Follow this link to play at the new address. Your saves stay here.'; });
+</script>
+</body>
+</html>
