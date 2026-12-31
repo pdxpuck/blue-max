@@ -64,6 +64,21 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const g = scene([A1(2, 5, 0), C1(4, 5, 0), A1(6, 5, 0)]); assert.equal(shots(go(g, [1, 2, null])).find(s => s.seat === 0).parts.some(p => p[0] === 'Tailing'), true);
   assert.throws(() => go(g, [2]), /cannot tail/);
 }
+{ // Far from every enemy, computer pilots fly to the fight. Before 1.0.1 they pointed away about one turn in five out there.
+  let far = 0, away = 0; const Sc = require('./scenarios.js');
+  for (let k = 1; k <= 12; k++) {
+    const luck = B.dice(k * 31).next; let g = B.newGame({ ...Sc.setup(Sc.get('first'), null), seed: k });
+    g.planes.forEach(p => { p.pilot = { kind: 'ai', name: 'P' + p.seat, level: 'veteran', style: ['aggressive', 'balanced', 'cautious'][p.seat % 3] }; });
+    for (let t = 0; t < 12 && !g.over; t++) {
+      g = B.resolve(g, A.plan(g, A.tails(g), undefined, luck)).game;
+      for (const p of g.planes) {
+        const e = g.planes.filter(x => x.side !== p.side && !x.out).sort((a, b) => B.dist(p, a) - B.dist(p, b))[0]; if (p.out || !e || B.dist(p, e) <= 9) continue;
+        const [x, y] = B.xy(e.q - p.q, e.r - p.r); far++; if (B.ahead(p, e) / Math.hypot(x, y) < 0.45) away++;
+      }
+    }
+  }
+  assert(far > 100 && away / far < 0.1, `${away} of ${far} times pointed away from the fight`);
+}
 { // Scenario goals decide the winner and nothing else. Without one, the same dice give the same turn.
   const end = (goal, list, rules) => { const g = scene(list, 3, rules); g.goal = { got: [], ...goal }; const r = go(g); return [r.game.over && r.game.over.side, r.game.over && r.game.over.why, r]; };
   const far = C1(8, 9, 3), pair = [A1(5, 5, 0), far], w = (goal, l = pair) => end(goal, l).slice(0, 2);

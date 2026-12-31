@@ -193,7 +193,12 @@ const AI = (() => {
         return s + 0.6 * f;
       });
     }
-    const w = soft(score, L.heat); let r = rand(), i = 0;
+    // Out of reach of every enemy there is nobody to fool, so fly to the fight instead of wandering: a stronger pull toward
+    // the target and far less chance in the choice. It fades out between 10 and 7 hexes. Errands and planes going home keep their own plan.
+    const errand = g.goal && g.goal.seat === seat && pull(g, me), home = me.fuel < 3 || me.engine <= 0 || (me.fwd < 1 && me.obs < 1);
+    const calm = goal && !errand && !home ? Math.max(0, Math.min(1, (Math.min(...real.map(e => B.dist(me, e))) - 7) / 3)) : 0;
+    if (calm) score = score.map((s, i) => s - calm * 0.8 * Math.max(0, B.dist(mine[i], goal) - 6));
+    const w = soft(score, L.heat * (1 - 0.7 * calm)); let r = rand(), i = 0;
     while (i < w.length - 1 && (r -= w[i]) > 0) i++;
     const bursts = level === 'rookie' ? (rand() < 0.5 ? 'LLLL' : 'MMMM') : 'LLMM';
     return { code: mine[i].last, bursts, tail: info.tail === undefined ? null : info.tail };

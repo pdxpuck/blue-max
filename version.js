@@ -4,6 +4,7 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.0.1', what: ['Computer pilots far from the enemy now fly to the fight instead of wandering or circling on the way.'] },
     { v: '1.0.0', what: ['The campaign is here. Choose a country and a squadron, and fly one pilot through dated missions to the Armistice.',
       'Headquarters shows your next mission, the news, a leaderboard and the pilots on both sides. The war goes on around you, and chance decides how the real aces fare.',
       'Being shot down can mean a hospital bed, a prison camp or the end. You can fly as a squadron mate while your own pilot is out.', 'Your campaign mission and any other fight are kept side by side.'] },

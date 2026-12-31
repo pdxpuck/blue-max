@@ -103,6 +103,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
 - The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
 - Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
+- Idea, JT will consider it later (2026-12-31): a campaign pilot could start as a sergeant and earn a commission.
 - Other ideas from the Excel game: rookies can't tail until they gain experience, aces choose special skills, new planes go to the best pilots.
 
 ## Campaign, first version (built 2026-12-31, v1.0.0)
@@ -201,6 +202,14 @@ Our own choices, because the rules don't say:
 AI teamwork: pilots share out targets, help a friend who is being tailed, and know each other's plans so they
 keep out of the line of fire. Against pilots who ignore each other, it won 183 of 330 four-a-side test fights.
 Not in yet: choosing your own starting hex (planned with scenarios).
+
+### Pilots far from the fight (JT's First Patrol report, fixed in v1.0.1)
+- JT asked why Sgt. Satterthwaite, a veteran, hung back. Not the start, damage, fuel or style: they began as far off as JT, undamaged, balanced.
+  Far from every enemy the scores of all moves were close together, and the usual chance in the choice (meant to keep pilots hard to
+  predict in close) then sent them round in a circle on turns 3 to 6. They came within 4 hexes on turn 7, JT on turn 5.
+- Now, beyond 7 hexes from the nearest enemy (in full from 10), choose() in ai.js pulls harder toward the target and leaves far less to chance.
+  In First Patrol test fights, time spent pointing away while far off fell from 21% to 4%. All won values were measured again (400 fights each).
+  The Long Way Home fell from 20 to 15 (now rated Very hard) and The Last Patrol from 40 to 31 (now Hard); no scenario was changed.
 
 ## Ready for accounts, records and campaigns (JT, 2026-12-30: "Don't design us into a hole")
 - A fight is plain data: setup, dice seed and orders. The same three always give the same fight, so a server can
