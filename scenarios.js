@@ -9,7 +9,7 @@
 // place is how planes start: exact (the default) or area, where the player picks a hex on their own side. The player can change it.
 // won is how many of 100 test fights the Allied side won with computer pilots of those levels on every plane (tools/balance.js).
 const Scenarios = (() => {
-  const B = typeof BM !== 'undefined' ? BM : require('./engine.js');
+  const Lv = typeof Levels !== 'undefined' ? Levels : require('./levels.js'), B = typeof BM !== 'undefined' ? BM : require('./engine.js');
   const LIST = [
     { id: 'mirror', name: 'Mirror Image', date: 'May 1917', won: 50, allied: ['N17'], central: ['SS1'], board: 'small', fuel: 2,
       story: 'Two little silver scouts slide out of the morning haze. For a moment each pilot takes the other for a friend. Then they see the markings.',
@@ -50,12 +50,14 @@ const Scenarios = (() => {
   const MONTHS = 'January February March April May June July August September October November December'.split(' ');
   const when = (s) => { const [m, y] = s.date.split(' '); return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}`; }; // '1917-09'
   const SIZES = ['small', 'medium', 'large', 'huge'];
+  // The difficulty level only sets the rules here. Levels.shift changes the enemy pilots, once the real aces have their seats.
   // A setup for newGame. seat is the plane you fly, or null for computer pilots only. skill replaces every computer pilot's level.
   // as is the ace the player flies as: null for the scenario's own, '' for nobody.
   // On a bigger map than the scenario's own, fixed starts and marks move toward the middle. Rows move by twos, which keeps the hexes lined up.
-  function setup(s, seat = 0, { rules = 'advanced', fuel = s.fuel, board = s.board, skill = null, place = s.place || 'exact', as = null } = {}) {
+  function setup(s, seat = 0, { rules = 'advanced', fuel = s.fuel, board = s.board, skill = null, level = 'veteran', place = s.place || 'exact', as = null } = {}) {
     const from = B.BOARDS[s.board], to = B.BOARDS[board], dc = Math.floor((to.w - from.w) / 2), dr = 2 * Math.floor((to.h - from.h) / 4), hex = (c, r) => [c + dc - Math.floor((r + dr) / 2), r + dr];
-    return { scenario: s.id, rules, fuel, board, place, ...(s.goal ? { goal: { ...s.goal, ...(s.goal.spots ? { spots: s.goal.spots.map(p => hex(...p)) } : {}) } } : {}), planes: types(s).map((type, i) => {
+    const mine = seat === null ? null : seat < s.allied.length ? 'allied' : 'central', asked = rules; if (mine) rules = Lv.rules(level, rules);
+    return { scenario: s.id, level, asked, rules, fuel, board, place, ...(s.goal ? { goal: { ...s.goal, ...(s.goal.spots ? { spots: s.goal.spots.map(p => hex(...p)) } : {}) } } : {}), planes: types(s).map((type, i) => {
       const side = i < s.allied.length ? 'allied' : 'central', ace = (s.aces || {})[i], st = place === 'exact' && s.starts && s.starts[i], at = st && hex(st[0], st[1]);
       return { type, side, ...(st ? { at: { q: at[0], r: at[1], h: st[2] } } : {}),
         pilot: { ...(i === seat ? { id: 'me', name: 'You', kind: 'human' } : { kind: 'ai', level: skill || (ace ? 'ace' : (s.levels || {})[side] || 'veteran') }), ...(i === seat && as !== null ? as ? { pick: as } : {} : ace ? { pick: ace } : {}) } };

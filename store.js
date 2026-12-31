@@ -38,9 +38,13 @@ const Store = (() => {
   function campaign() { try { return JSON.parse(localStorage.getItem(CAMPAIGN)); } catch (e) { return null; } }
   function keepCampaign(c) { try { if (c) localStorage.setItem(CAMPAIGN, JSON.stringify(c)); else localStorage.removeItem(CAMPAIGN); return true; } catch (e) { return false; } }
   function dropMission() { try { localStorage.removeItem(MISSION); } catch (e) {} }
+  // The difficulty chosen last. Whoever played before there were levels gets veteran, which is what they were playing. Null for somebody new.
+  function level(set) {
+    try { if (set) localStorage.setItem('blue-max-level', set); return localStorage.getItem('blue-max-level') || (localStorage.getItem(KEY) || localStorage.getItem(CAMPAIGN) ? 'veteran' : null); } catch (e) { return set || null; }
+  }
   // Surnames from the last few fights, so the same pilots don't keep turning up.
   function recentNames() { try { const l = JSON.parse(localStorage.getItem(KEY + '-names')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function keepNames(l) { try { localStorage.setItem(KEY + '-names', JSON.stringify(l)); } catch (e) {} }
-  return { load, save, upgrade, campaign, keepCampaign, dropMission, recentNames, keepNames };
+  return { load, save, upgrade, campaign, keepCampaign, dropMission, recentNames, keepNames, level };
 })();
 if (typeof module !== 'undefined') module.exports = Store;

@@ -4,6 +4,8 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.4.0', what: ['Choose how hard it is: Cadet, Veteran or Ace, in the campaign and in single missions. It changes who you meet and how likely you are to live through a crash. Your plane and the dice work the same on every level.',
+      'In a campaign you can change it between missions. Campaigns already under way carry on as Veteran, which is how the game has played so far.'] },
     { v: '1.3.1', what: ['The card with a maneuver\'s details no longer covers your plane or the places you could fly to. It finds a free spot and stays there while you compare maneuvers.'] },
     { v: '1.3.0', what: ['Wingmen work together. Get behind a friend and you see which way they go next, and they see the same of you. Two friends in one hex facing the same way fly in formation, and the wingman usually follows the leader.',
       'Computer pilots now stay closer to their wingmen, on both sides.', 'They no longer know exactly what their friends are about to do. They see only what you would see.'] },

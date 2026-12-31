@@ -128,6 +128,18 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Squadron plane dates (SQUADS) are our approximations around the plane dates and ace records, not looked up one by one. Barker and the Italian front: he can't be met until October 1918.
 - Not in yet: promotions (goes with the sergeant idea above) and special skills.
 
+### Difficulty levels (agreed with JT, built 2026-12-31, v1.4.0)
+- Cadet, Veteran and Ace, in levels.js. A level changes the opposition, not how planes fly or the dice. The one exception is instant kills, off on Cadet.
+- Veteran is exactly the game before 1.4.0 (compared over 26 missions). Old campaigns, and anyone with an old save, are Veteran. Somebody new starts on Cadet.
+- Cadet: enemy skill one step down, more rookies, always one enemy fewer when you have a wingman, a crash kills on 1 (1 or 2 if burned).
+  Ace: enemy skill one step up, one enemy more after the first six missions, a crash kills on 1 to 3 (1 to 4 if burned). Veteran: 1 or 2, 1 to 3.
+- Only the player's own pilot gets the level's crash roll. Real aces keep their names, but fly one step lower on Cadet.
+- Changing it between missions plans the same mission again from the same dice, so nobody can shop for an easier one. A mission in the air keeps its level.
+- c.easiest is the easiest level actually flown, shown on the pilot card, for a fair leaderboard later.
+- Single missions: replaces the old Other pilots choice. Numbers stay as the story has them. The rating (won) is for Veteran. Build your own already sets every pilot.
+- node tools/levels.js measures it. With an ordinary computer pilot flying for the player, 40 pilots each: killed on 2%, 18% and 40% of missions;
+  half last 34, 5 and 2 missions or more; missions won 91%, 70% and 30%. They never break off to save themselves, so a careful player should last longer.
+
 ### Medals, offers and news (built 2026-12-31, v1.1.0)
 - Later, not now (JT, 2026-12-31): the log and medals will outgrow the headquarters page and need a popup or page of their own.
   Suggested: a service record page for your pilot with medals, mission log and victories, and only the latest medal and mission on headquarters.

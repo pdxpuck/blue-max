@@ -4,12 +4,13 @@
 // roster holds every pilot on both sides, real aces and invented ones alike:
 //   { id, name, side, service, squad, level, style, status, back, kills, since, ace?, end?, sorties }
 //   status: away (not at the front yet), fit, hospital, prison, dead. back: the day they return, or null if they won't.
+// level is the difficulty for the next mission (see levels.js), easiest the easiest one flown so far, or null before the first.
 //   since: the day they came to the front. end: the day they died. medals: [{ id, day }], an id again is a bar, palm or oak leaf.
 // offer: { squad, day, by }, another squadron asking for the player. tally: the player's squadron this month.
 // me is the id of the player's pilot, flying the id of whoever the player flies now (a stand-in while me is out).
 // Real pilots' fates are left to chance, but planes keep to the months they served.
 const Campaign = (() => {
-  const node = typeof BM === 'undefined', B = node ? require('./engine.js') : BM, A = node ? require('./aces.js') : Aces, N = node ? require('./names.js') : Names, P = node ? require('./planes.js') : PLANES;
+  const node = typeof BM === 'undefined', B = node ? require('./engine.js') : BM, A = node ? require('./aces.js') : Aces, N = node ? require('./names.js') : Names, P = node ? require('./planes.js') : PLANES, L = node ? require('./levels.js') : Levels;
   const ZERO = Date.UTC(1917, 0, 1), END = 679; // 11 November 1918
   const MONTHS = 'January February March April May June July August September October November December'.split(' ');
   const month = (day) => new Date(ZERO + day * 864e5).toISOString().slice(0, 7);
@@ -179,8 +180,8 @@ const Campaign = (() => {
   }
   // Real aces in a squadron that month, for the page where you choose.
   const acesIn = (id, m) => A.LIST.filter(a => !a.foeOnly && a.units.some(([n, f, t]) => unitOf(a, n) === id && f <= m && t >= m)).map(a => a.name);
-  function start({ name, service, from, squad, seed }) {
-    const c = { v: 1, rng: seed >>> 0, day: 0, me: null, flying: null, roster: [], used: [], nextId: 1, news: [], facing: [], mission: null, count: 0, log: [], after: null, over: null }, d = dice(c);
+  function start({ name, service, from, squad, seed, level }) {
+    const c = { v: 1, level: L.of(level), easiest: null, rng: seed >>> 0, day: 0, me: null, flying: null, roster: [], used: [], nextId: 1, news: [], facing: [], mission: null, count: 0, log: [], after: null, over: null }, d = dice(c);
     for (const a of A.LIST) {
       if (a.foeOnly && side(service) === side(a.service)) continue; // Göring is only ever an enemy
       const [u, f] = a.units[0], squad0 = unitOf(a, u), first = [f, SQUADS[squad0].planes[0][1]].sort().pop(), day = dayOf(first);
@@ -215,44 +216,49 @@ const Campaign = (() => {
   // foe: a newcomer meets fewer aces than there are. Friends come in the usual mix.
   function draw(c, d, squad, n, not = [], foe = false) {
     const l = () => c.roster.filter(e => e.squad === squad && e.status === 'fit' && !not.includes(e.id) && e.id !== c.me && e.id !== c.flying); while (l().length < n) recruit(c, d, squad);
-    const pool = l(), out = [], w = (e) => foe ? { rookie: 1.3, veteran: 1, ace: .45 }[e.level] : 1;
+    const pool = l(), out = [], w = (e) => foe ? L.weight(c.level, e.level) : 1;
     while (out.length < n) { let t = d.next() * pool.reduce((s, e) => s + w(e), 0); const i = pool.findIndex(e => (t -= w(e)) <= 0); out.push(...pool.splice(Math.max(0, i), 1)); } return out.map(e => e.id);
   }
   function plan(c) {
-    const d = dice(c), m = month(c.day), me0 = flying(c), foeSide = me0.side === 'allied' ? 'central' : 'allied';
+    const from = { rng: c.rng, last: c.last, count: c.count }, d = dice(c), m = month(c.day), me0 = flying(c), foeSide = me0.side === 'allied' ? 'central' : 'allied';
     const o = odds(c); let t = d.next(), foe = Object.keys(o).find(id => (t -= o[id]) <= 0) || Object.keys(o)[0];
     const cam = { allied: active('b48', m) && me0.service !== 'french' ? 'b48' : null, central: active('s15', m) ? 's15' : null };
     const list = ['hunt', 'hunt', 'patrol', 'patrol', 'patrol', 'patrol', 'dawn', ...(cam[me0.side] ? ['escort'] : []), ...(cam[foeSide] ? ['intercept'] : [])], kind = d.pick(list.filter(k => k !== (c.last || '') || k === 'patrol'));
     let n = { hunt: 1 + d.n(2), patrol: 2 + d.n(2), dawn: 4 + d.n(2), escort: 3, intercept: 3 }[kind], e = n + (kind === 'patrol' ? d.pick([0, 0, 0, 1, -1]) : 0);
-    if (me0.sorties < 6 && n > 1) e = Math.min(e, n - 1); // the first missions are easier
-    if (kind === 'intercept') e = Math.max(e, 2);
+    e = L.foes(c.level, e, n, me0.sorties < 6); if (kind === 'intercept') e = Math.max(e, 2);
     const mates = draw(c, d, me0.squad, kind === 'escort' ? n - 2 : n - 1), foes = draw(c, d, foe, kind === 'intercept' ? e - 1 : e, [], true);
     const camera = kind === 'escort' ? draw(c, d, cam[me0.side], 1, mates) : kind === 'intercept' ? draw(c, d, cam[foeSide], 1, foes) : [];
     const ours = [c.flying, ...mates, ...(kind === 'escort' ? camera : [])], theirs = [...foes, ...(kind === 'intercept' ? camera : [])];
     const flat = me0.side === 'allied' ? [...ours, ...theirs] : [...theirs, ...ours], camSeat = camera.length ? flat.indexOf(camera[0]) : -1;
     const camAllied = camera.length && get(c, camera[0]).side === 'allied', [title, texts] = KINDS[kind];
     c.last = kind; c.count++;
-    c.mission = { n: c.count, day: c.day, kind, title, text: d.pick(texts), foe, planes: flat.map(id => ({ id, type: id === camera[0] ? P[planeOf(get(c, id), m)].obs ? planeOf(get(c, id), m) : squadType(get(c, id).squad, m) : planeOf(get(c, id), m) })),
+    c.mission = { n: c.count, from, day: c.day, kind, title, text: d.pick(texts), foe, planes: flat.map(id => ({ id, type: id === camera[0] ? P[planeOf(get(c, id), m)].obs ? planeOf(get(c, id), m) : squadType(get(c, id).squad, m) : planeOf(get(c, id), m) })),
       board: camera.length ? 'large' : n + e <= 2 ? 'small' : n + e <= 7 ? 'medium' : 'large', fuel: 2, seed: d.n(4294967295), ...(camera.length ? { goal: { kind: 'photo', seat: camSeat, spots: (camAllied ? [[19, 5], [19, 13]] : [[9, 5], [9, 13]]).map(p => hex(...p)) } } : {}) };
     return c.mission;
   }
+  // Changes the difficulty. The mission waiting is planned again from the same dice, so it is the same kind of mission and nobody
+  // can shop for a better one. A mission already in the air keeps its own level; the page doesn't offer the choice then.
+  function setLevel(c, level) {
+    if (L.of(level) !== level || level === c.level) return false; c.level = level; const f = c.mission && c.mission.from;
+    if (f) { c.rng = f.rng; c.last = f.last; c.count = f.count; plan(c); } return true;
+  }
   // The fight for the next mission, ready for newGame. Everybody is named already, so nothing is dealt out later.
   function setup(c, rules = 'advanced') {
-    const x = c.mission;
-    return { scenario: null, rules, fuel: x.fuel, board: x.board, place: 'area', seed: x.seed, ...(x.goal ? { goal: x.goal } : {}), campaign: { n: x.n, flying: c.flying }, brief: { name: x.title, date: say(x.day), story: x.text },
+    const x = c.mission, mine = flying(c).side; rules = L.rules(c.level, rules);
+    return { scenario: null, rules, fuel: x.fuel, board: x.board, place: 'area', seed: x.seed, ...(x.goal ? { goal: x.goal } : {}), campaign: { n: x.n, flying: c.flying, level: L.of(c.level) }, brief: { name: x.title, date: say(x.day), story: x.text },
       planes: x.planes.map(({ id, type }) => { const e = get(c, id), human = id === c.flying, ace = A.plane(e.ace, type) ? { ace: e.ace } : {};
-        return { type, side: e.side, pilot: { id, name: human ? 'You' : e.name, kind: human ? 'human' : 'ai', ...(human ? {} : { level: e.level, style: e.style }), fixed: true, ...ace } }; }) };
+        return { type, side: e.side, pilot: { id, name: human ? 'You' : e.name, kind: human ? 'human' : 'ai', ...(human ? {} : { level: e.side === mine ? e.level : L.foe(c.level, e.level), style: e.style }), fixed: true, ...ace } }; }) };
   }
 
   // ---------- After a fight ----------
   // What happens to a pilot, going by how their plane ended up. One roll of a die decides; the text says what it was.
   // West of the middle of the map is Allied ground, east of it is German.
-  function fate(p, W, burned, d) {
+  function fate(p, W, burned, d, level) {
     const col = p.q + Math.floor(p.r / 2), own = p.side === 'allied' ? col < W / 2 : col >= W / 2, glide = p.engine <= 0 || p.fuel <= 0, r = d.die(), roll = (t) => `${t} (rolled ${r})`;
     if (p.out === 'exploded') return { end: 'dead', text: 'The fuel tank exploded. Nobody could have survived it.' };
     if (p.out === 'pilot') return { end: 'dead', text: 'Hit at the controls and killed.' };
     if (p.out === 'shot') {
-      const need = burned ? 4 : 3;
+      const need = L.crash(level, burned);
       if (r < need) return { end: 'dead', text: roll(`Killed in the crash. ${need} or more was needed to live`) };
       if (!own) return { end: 'prison', text: roll('Crawled out of the wreck on the enemy side of the lines and was captured') };
       return r === 6 ? { end: 'fit', text: roll('Crashed on friendly ground and walked away') } : { end: 'hospital', days: 21 + d.n(64), text: roll('Pulled from the wreck badly hurt, on friendly ground') };
@@ -270,7 +276,7 @@ const Campaign = (() => {
     const d = dice(c), fell = history.flatMap(r => r.log.filter(l => l.end)), hot = [], me0 = flying(c), x = c.mission, mine = game.planes.find(p => p.pilot.id === me0.id); c.day = Math.max(c.day, x.day);
     let own = null, medal = null;
     for (const p of game.planes) {
-      const e = get(c, p.pilot.id); if (!e || e.status !== 'fit') continue; const end = fell.find(l => l.seat === p.seat), f = fate(p, game.board.w, !!(end && end.burned), d), by = end && end.by && end.by.length ? game.planes[end.by[0]] : null;
+      const e = get(c, p.pilot.id); if (!e || e.status !== 'fit') continue; const end = fell.find(l => l.seat === p.seat), f = fate(p, game.board.w, !!(end && end.burned), d, p === mine ? setup.campaign.level : 'veteran'), by = end && end.by && end.by.length ? game.planes[end.by[0]] : null;
       const got = credit(c, e, p.kills); if (p === mine) medal = got; e.sorties++; grow(e, c); if (p.out && f.end !== 'fit') lost(c, e);
       if (f.end === 'dead') die(c, e); else if (f.end === 'hospital') out(c, d, e, 'hospital', f.days); else if (f.end === 'prison') jail(c, d, e, e.id === c.me ? 3 : 15);
       if (p === mine) own = f; else if (f.end !== 'fit') {
@@ -280,7 +286,7 @@ const Campaign = (() => {
     const won = game.over.side === null ? null : game.over.side === me0.side, stand = me0.id !== c.me;
     c.after = { title: x.title, day: x.day, won, kills: mine.kills, score: mine.score, fate: own, others: hot, as: stand ? me0.name : null, turns: game.turn - 1, medal };
     c.log.push({ n: x.n, day: x.day, kind: x.kind, type: mine.type, won, kills: mine.kills, score: mine.score, end: own.end, ...(stand ? { as: me0.name } : {}) });
-    c.mission = null;
+    c.easiest = c.easiest ? L.easier(c.easiest, setup.campaign.level) : L.of(setup.campaign.level); c.mission = null;
     if (own.end === 'dead') { news(c, `${me0.name} was killed in action.`, true); if (stand) c.flying = c.me; else { c.over = 'dead'; return true; } }
     else if (own.end !== 'fit' && stand) c.flying = c.me;
     if (me(c).status === 'fit' || c.flying !== c.me) { next(c); invite(c); }
@@ -320,8 +326,9 @@ const Campaign = (() => {
   // One from before medals (1.0) gets those its pilots had earned by then.
   function upgrade(c) {
     if (!(c && c.v === 1 && Array.isArray(c.roster) && get(c, c.me) && c.roster.every(e => SQUADS[e.squad]))) return null;
+    if (!c.level) { c.level = 'veteran'; c.easiest = c.log.length ? 'veteran' : null; } // from before there were levels
     if (!c.tally) { const was = c.news; c.news = []; for (const e of c.roster) while (honor(c, e)); c.news = was; c.tally = { won: 0, lost: 0 }; c.offer = null; c.top = leaders(c)[0].id; } return c;
   }
-  return { SQUADS, STARTS, KINDS, END, month, dayOf, say, choices, acesIn, squadName, squadType, active, planeOf, start, enlist, plan, setup, finish, fate, rest, wait, mates, standIn, get, me, flying, meet, odds, perMonth, leaders, upgrade, MEDALS, award, credit, medalName, answer, names };
+  return { SQUADS, STARTS, KINDS, END, month, dayOf, say, choices, acesIn, squadName, squadType, active, planeOf, start, enlist, plan, setup, finish, fate, rest, wait, mates, standIn, get, me, flying, meet, odds, perMonth, leaders, upgrade, MEDALS, award, credit, medalName, answer, names, setLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Campaign;
