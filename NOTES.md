@@ -148,10 +148,21 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - auth-lib.js is Supabase's own sign-in code, made by tools/vendor.js. It adds about 33 KB to the download.
 - Tests: `node online/test.js` attacks the rules through real PostgreSQL, PostgREST and Supabase's sign-in server, with online/fake.js in place of Google. online/stack.sh shows how these were started (paths are from the test machine).
   Turning the row rules off makes it fail, so it does test them. A browser run with two devices covered signing in, carrying on a mission, offline play, clashes, two people on one device, signing out and deleting.
+- Trial, 2026-12-31: JT signed in with a real Google account at the private link and it looked good. Email sign-up is off in Supabase, checked: it is refused, and Google still answers.
+  Still to be confirmed by JT before the button is shown to everybody: the same campaign on a second device, and a turn on one showing up on the other.
 - To open it to everybody: `open: true` in online.js, a version 1.6.0 entry that says so, and Google's app moved out of Testing.
-- Not tested: JT's real project and Google's own pages.
 - Setting up: Google stays in Testing at first, where only listed test users can sign in (up to 100). Opening it to everybody needs a home page and a privacy policy page on Google's form. Google shows the game's name only after checking the brand, which needs JT's own domain.
 - Later: an emailed code as a second way to sign in, Discord possible. Skip passwords, Apple and Facebook. Google sign-in doesn't work inside some apps' built-in browsers.
+
+### The move to ironandlaurel.shellbackstudio.xyz (prepared 2026-12-31 on the branch `move`, nothing switched)
+- Browsers keep saves apart for each address. If this repository got the custom domain, GitHub would send pdxpuck.github.io/blue-max straight there and guests' saves would be stranded.
+  So the game gets a new repository, iron-and-laurel, with the custom domain, and this one keeps serving one small page at the old address.
+- That page (old-address.html, built with `node tools/build.js --old dist`) packs the saves into the link to the new address. The game (moving.js) puts them in place there, asks if both hold a campaign, and refuses links that don't come from the old address or that carry markup.
+  The old page keeps its copy and can send it again with #again. Links to shared battles are passed on. Tested with both real addresses played by a test browser in Chromium, not in Safari.
+- Order: 1. new public repository with the game, Pages from GitHub Actions. 2. custom domain in its Pages settings, then a CNAME record ironandlaurel -> pdxpuck.github.io, then Enforce HTTPS. Checking the domain with GitHub first (a TXT record) stops others from claiming it.
+  3. Supabase, URL Configuration: add https://ironandlaurel.shellbackstudio.xyz/ to Redirect URLs, later make it the Site URL. 4. Google, the web client: add the JavaScript origin https://ironandlaurel.shellbackstudio.xyz. The redirect URI stays.
+  5. try sign-in there. 6. only then the old address switches to its small page. Signed-in players sign in once more at the new address.
+- The first deployment at the new address must build without the site address, because tools/build.js looks at the live version there.
 
 ### Difficulty levels (agreed with JT, built 2026-12-31, v1.4.0)
 - Cadet, Veteran and Ace, in levels.js. A level changes the opposition, not how planes fly or the dice. The one exception is instant kills, off on Cadet.
