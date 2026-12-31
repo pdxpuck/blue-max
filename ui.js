@@ -456,11 +456,32 @@ function report() {
   if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
   atMe.forEach(s => p(shotLine(s, rec)[0]));
   rec.log.filter(l => l.seat === S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
+  if (!me().spin || view !== null) p(stallWhy(rec)); // a spin's cause is in the alert
   if (!g.over || view !== null) ends.forEach(l => p(eventLine(l, rec)));
   rest.forEach(s => p(shotLine(s, rec)[0]));
   rec.log.filter(l => l.seat !== S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
   el.innerHTML = o; el.scrollTop = 0;
   if ($('rematch')) { $('rematch').onclick = () => begin(S.setup); $('another').onclick = () => openSetup(); }
+}
+// Why a plane has nothing left to fly but a stall: the limits that would each have to go, or all of them when no single one is enough.
+function stallLimits(p) {
+  const glide = BM.gliding(p), all = [
+    glide && [{ engine: 9, fuel: 99 }, 'you could only glide'],
+    p.rudder && [{ rudder: null }, `your rudder was jammed ${p.rudder.dir === 'L' ? 'left' : 'right'}`],
+    p.graze && [{ graze: null }, p.graze === 'slower' ? 'your grazed pilot had to slow down' : 'your grazed pilot had to fly straight'],
+    p.noFast && [{ noFast: false }, 'damage ruled out speed 3 and 4'],
+    (p.noRestricted || p.fire) && [{ noRestricted: false, fire: false }, p.fire ? 'the fire ruled out restricted maneuvers' : 'wing damage ruled out restricted maneuvers'],
+    !glide && p.fuel < 4 && [{ fuel: 99 }, `you had only ${p.fuel} fuel left`],
+    !glide && p.speed !== null && [{ speed: null }, `after speed ${p.speed} you could only fly speed ${Math.max(0, p.speed - 1)} to ${Math.min(4, p.speed + 1)}`]].filter(Boolean);
+  const key = all.filter(([x]) => BM.legal({ ...p, ...x }).forced !== 'stall');
+  return list((key.length ? key : all).map(a => a[1]));
+}
+// The player's stall in this turn, explained. '' if there was none.
+function stallWhy(rec) {
+  const o = rec && !rec.before[S.seat].out && rec.orders[S.seat]; if (!o || !BM.move(o.code).stall) return '';
+  const p = rec.before[S.seat], why = BM.legal(p).forced === 'stall' && stallLimits(p);
+  return why === false ? `You flew ${o.code} on turn ${rec.turn}. That is a stall, and every stall falls into a spin on a roll of 5 or 6.`
+    : `You had to stall on turn ${rec.turn}${why ? ', because ' + why : ''}. No other maneuver was left, and every stall falls into a spin on a roll of 5 or 6.`;
 }
 function alarm() {
   const p = me(), el = $('alarm'), a = [], obs = BM.P[p.type].obs; el.hidden = true;
@@ -469,7 +490,8 @@ function alarm() {
   if (p.jamO && p.obs) a.push('<b>Observer gun jammed.</b> It rolls to clear by itself each turn.');
   if (p.fwd < 1 && !(obs && p.obs)) a.push('<b>No working guns.</b> You can fly home over your own edge with honor.');
   if (p.fire) a.push('<b>You are on fire.</b> You can\'t shoot. A sideslip (10, 16 or 17) makes the fire easier to put out.');
-  if (p.spin) a.push('<b>You are spinning.</b> You can\'t shoot until you recover.');
+  if (p.spin) a.push(`<b>You are spinning.</b> ${stallWhy(S.history.slice().reverse().find(stallWhy))} You can't shoot, and you recover on a roll of 3 or more.`);
+  else if (BM.legal(p).forced === 'stall') a.push(`<b>You have to stall this turn.</b> No other maneuver is left, because ${stallLimits(p)}. A stall falls into a spin on a roll of 5 or 6.`);
   if (BM.gliding(p)) a.push(`<b>${p.engine <= 0 ? 'Engine dead' : 'Out of fuel'}.</b> You can only glide.`);
   el.innerHTML = a.map(x => `<div>${x}</div>`).join(''); el.hidden = !a.length;
 }
