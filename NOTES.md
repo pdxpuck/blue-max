@@ -41,6 +41,10 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - A setup carries scenario: its id, or null for a fight the player built. Records and campaigns can use that id, so don't change ids.
 - Not done yet: goals other than shooting down the other side, choosing your own starting hex, real aces in the pilot seats.
 
+## Rule questions from playtesting
+- Gliding has no time limit in the flat rules. JT chose to keep the rules as they are, without a forced-landing
+  house rule, and to consider tweaks as playtesting goes on (2026-12-30).
+
 ## Stretch goal
 - A miniatures version for board game nights, once the computer game's
   details are worked out. 3D print the planes, and maybe the chits and
