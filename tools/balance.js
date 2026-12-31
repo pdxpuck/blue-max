@@ -2,10 +2,11 @@
 // Flies each scenario with computer pilots on every plane, at the scenario's own levels, and prints how often the Allied side wins, out of 100.
 // Run with: node tools/balance.js [fights, default 200] [scenario ids]. It uses one process per core.
 const { fork } = require('child_process'), os = require('os');
-const B = require('../engine.js'), A = require('../ai.js'), S = require('../scenarios.js');
+const B = require('../engine.js'), A = require('../ai.js'), S = require('../scenarios.js'), Aces = require('../aces.js');
 function fly(s, seed) {
   const set = S.setup(s, null), styles = Object.keys(A.STYLES), d = B.dice(seed * 7919 + 13);
   set.planes.forEach((p, i) => { p.pilot.name = 'P' + i; p.pilot.style = styles[Math.floor(d.next() * styles.length)]; });
+  set.planes = Aces.cast(set.planes, { when: S.when(s), rand: d.next });
   let g = B.newGame({ ...set, seed }); while (!g.over && g.turn < 400) g = B.resolve(g, A.plan(g, A.tails(g), undefined, d.next)).game;
   return { side: g.over ? g.over.side : null, turns: g.turn - 1, why: g.over && g.over.why, dry: g.planes.filter(p => p.fuel <= 0 && !(p.out && p.fuel > 0)).length / g.planes.length };
 }

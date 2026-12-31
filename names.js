@@ -1,5 +1,5 @@
 'use strict';
-// Invented pilot names, by the air service that flew each plane. Real aces are left out on purpose; they come later.
+// Invented pilot names, by the air service that flew each plane. Real aces are in aces.js.
 const Names = (() => {
   const list = (s) => s.trim().split(/\s+/);
   const LISTS = {
@@ -20,20 +20,21 @@ const Names = (() => {
       Seidlitz Silbermann Sonnenfeld Spangenberg Stahlberg Steinbrecher Sturmfels Tannhauser Uhlenbrock Vogelsang Wachsmuth Waldhauer Wallenrodt Weissenborn Wiesengrund Wintergerst
       Wolkenstein Zimmerling Zollern`) },
   };
-  // Which services flew each plane. Every Central plane is German.
-  const FLEW = { N17: ['french', 'british'], N28: ['american'], SP7: ['french'], S13: ['french', 'american'] };
+  const P = typeof PLANES !== 'undefined' ? PLANES : require('./planes.js');
+  // The services that flew a plane, in that month if there is one.
+  const flew = (type, when) => { const l = Object.entries(P[type].by), at = l.filter(([, [a, b]]) => !when || (a <= when && b >= when)); return (at.length ? at : l).map(([s]) => s); };
   const LONG = 60; // how many recent names to keep out of the next fights
   // One name for each plane type in the list, all different. recent holds surnames from earlier fights, newest last:
   // those are used only when nothing else is left, oldest first. Returns the names and the new list of recent surnames.
-  function deal(types, isAllied, recent = [], rand = Math.random) {
+  function deal(types, recent = [], rand = Math.random, when = null) {
     const used = new Set(), pick = (l) => l[Math.floor(rand() * l.length)];
-    const names = types.map((t, i) => {
-      const L = LISTS[isAllied[i] ? pick(FLEW[t] || ['british']) : 'german'], free = L.names.filter(n => !used.has(n));
+    const names = types.map((t) => {
+      const L = LISTS[pick(flew(t, when))], free = L.names.filter(n => !used.has(n));
       const fresh = free.filter(n => !recent.includes(n)), last = fresh.length ? pick(fresh) : free.sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b))[0];
       used.add(last); return `${pick(L.ranks)} ${last}`;
     });
     return { names, recent: [...recent.filter(n => !used.has(n)), ...used].slice(-LONG) };
   }
-  return { LISTS, deal };
+  return { LISTS, flew, deal };
 })();
 if (typeof module !== 'undefined') module.exports = Names;

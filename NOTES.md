@@ -44,7 +44,6 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Each scenario sets its own fuel (double or triple tanks) and map size, because JT found fuel ran out too fast and wanted bigger maps.
   Both are YouPlayIt game options, and the player can change them. "huge" (37 by 25) is our own size.
 - Fights saved before goals existed keep their old settings and have no goal.
-- Not done yet: choosing your own starting hex, real aces in the pilot seats.
 
 ## Screens and build order (from JT, 2026-12-30)
 - The game opens on a start page, not the map: single dogfight, campaign, tutorial, build your own, how to play, and the fight in progress if there is one.
@@ -116,14 +115,35 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   other table pieces. Use the miniatures rules or not, whichever makes
   sense. Nothing to do on this yet.
 
-## Idea from JT: real aces (2026-12-30, not started)
-- Fill encounters with real WWI aces instead of the invented names in names.js.
-- Random by default; chosen on purpose for fixed scenarios and campaign play.
-- Each ace could have a fixed skill and tendencies. The AI already has skill (rookie, veteran, ace)
-  and style (aggressive, balanced, cautious), so an ace can start as a name, side, planes flown, skill and style.
-- Look up each ace's planes and flying habits from sources before adding them.
-- JT also wants paint schemes matched to the well-known pilots and their aircraft. Check each scheme
-  against sources; mark any colors that historians dispute. Could carry over to the printed miniatures.
+## Real aces (JT's idea, built 2026-12-31)
+- aces.js holds 32 real pilots: service, squadrons with dates, planes with the months they flew them, victories, style, and paint.
+  The campaign roster can start from this list: id, units, died and the plane dates are there for it.
+- Any computer pilot at ace level is a real ace who flew that plane. Rookies and veterans keep invented names (names.js).
+  In scenarios the date has to fit; your own fights ignore dates. No ace sits in two planes. The Siemens-Schuckert D.I has none.
+- Scenarios name theirs with aces: { seat: id }: Richthofen in First Patrol, Voss in One Against Three, Campbell in Over the Home Field,
+  Barker in The Long Way Home. In the other scenarios an ace takes a veteran's seat in 1 fight out of 8, and the text under the map says so.
+- The player can fly as an ace. That changes the paint and the name on the card, nothing in the rules.
+- pilot.pick is an ace chosen on purpose, pilot.ace the one in the seat now, pilot.guest one who dropped in by chance.
+- All aces use the same ace skill for now. If a difference is wanted, it goes on the ace entry.
+- The usual Fokker Dr.I is now olive green, because red belongs to Richthofen.
+- Hermann Goering is left out on purpose.
+- Paint sources agree on is given plainly. Anything disputed or not confirmed has an "unsure" line the player can read:
+  Lothar's yellow, Voss's and Udet's noses, Richthofen's D.Vs and earlier triplanes, Guynemer's SPAD XIII, Baeumer's colors, Stark's Pfalz D.XII.
+- Months we estimated, because no source gave them: Fonck's change from SPAD VII to XIII, Lufbery's last months on the Nieuport 17,
+  Nungesser's last months on the Nieuport 17, and Baeumer's Pfalz.
+
+## When planes served (planes.js, by)
+- From the English Wikipedia page of each plane, read 2026-12-31. January 1917 also stands for anything earlier.
+- The SPAD VII left French front-line units bit by bit; no end date found, so it runs to the end of the war.
+- American Camels: the 17th Aero Squadron, in combat from 15 July to 28 October 1918 under the British.
+- The Siemens-Schuckert D.I only reached the front "well into 1917" and only in ones and twos, so Mirror Image moved from January to May 1917.
+- The S.E.5 (April 1917) and Albatros D.V (May 1917) count as the S.E.5a and D.Va, whose own dates are June and October 1917.
+
+## Sources for the aces
+- English Wikipedia pages of each pilot, and of the planes and squadrons they flew. Lenz: theaerodrome.com.
+- McCudden's red spinner: historynet.com and theaerodrome.com forum (quoting his memoir and High in the Empty Blue).
+- Nungesser's stripes: acepilots.com. Barker's Camel: largescaleplanes.com. Barker's Snipe: RAF Museum.
+- Lothar von Richthofen: Eduard, aviationfilm.com and ipmsstockholm.se. Udet's D.III: Eduard kit 8256.
 
 ## Hosting (2026-12-30)
 - Code: https://github.com/pdxpuck/blue-max. JT approved making it public on 2026-12-30.

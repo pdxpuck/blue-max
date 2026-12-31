@@ -101,16 +101,17 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const N = require('./names.js'), every = Object.values(N.LISTS).flatMap(l => l.names), last = (n) => n.split(' ').pop(); assert.equal(new Set(every).size, every.length); assert(every.length > 200);
   const d = B.dice(5), types = ['SE5', 'CAM', 'S13', 'N28', 'SP7', 'DR1', 'DV7', 'AL5', 'PF3', 'SS3']; let recent = [];
   for (let k = 0; k < 300; k++) {
-    const r = N.deal(types, types.map(t => side(t) === 'allied'), recent, d.next), l = r.names.map(last); assert.equal(new Set(l).size, types.length); assert(!l.some(n => recent.slice(-40).includes(n)));
+    const r = N.deal(types, recent, d.next), l = r.names.map(last); assert.equal(new Set(l).size, types.length); assert(!l.some(n => recent.slice(-40).includes(n)));
     assert(N.LISTS.american.names.includes(l[3])); assert(l.slice(5).every(n => N.LISTS.german.names.includes(n))); recent = r.recent; assert(recent.length <= 60);
   }
-  const nine = N.deal(Array(9).fill('N28'), Array(9).fill(true), N.LISTS.american.names.slice(), d.next).names; assert.equal(new Set(nine.map(last)).size, 9);
+  const nine = N.deal(Array(9).fill('N28'), N.LISTS.american.names.slice(), d.next).names; assert.equal(new Set(nine.map(last)).size, 9);
 }
 { // Scenarios: planes exist, belong to their side, were at the front by then, and start on separate hexes on the map.
-  const Sc = require('./scenarios.js'), months = 'January February March April May June July August September October November December'.split(' '); assert.equal(Sc.LIST.length, 12); assert.equal(new Set(Sc.LIST.map(s => s.id)).size, 12);
+  const Sc = require('./scenarios.js'), Ac = require('./aces.js'); assert.equal(Sc.LIST.length, 12); assert.equal(new Set(Sc.LIST.map(s => s.id)).size, 12);
   for (const s of Sc.LIST) {
-    const all = Sc.types(s), [m, y] = s.date.split(' '), when = y + '-' + String(months.indexOf(m) + 1).padStart(2, '0'); assert(months.includes(m) && s.won >= 0 && s.won <= 100, s.id);
-    all.forEach((t, i) => { assert.equal(side(t), i < s.allied.length ? 'allied' : 'central', s.id); assert(B.P[t].since <= when, `${s.id}: ${t} is too early`); });
+    const all = Sc.types(s), when = Sc.when(s); assert(/^191[78]-(0[1-9]|1[0-2])$/.test(when) && s.won >= 0 && s.won <= 100, s.id);
+    all.forEach((t, i) => { assert.equal(side(t), i < s.allied.length ? 'allied' : 'central', s.id); assert(Object.values(B.P[t].by).some(([a, b]) => a <= when && b >= when), `${s.id}: ${t} was not at the front`); });
+    for (const [i, id] of Object.entries(s.aces || {})) assert(Ac.flew(all[i], when).some(a => a.id === id), `${s.id}: ${id} was not there`);
     if (s.starts) assert.equal(s.starts.length, all.length);
     for (let k = 0; k < all.length; k++) {
       const set = Sc.setup(s, k), g = B.newGame({ ...set, seed: k }); assert.equal(set.planes.filter(p => p.pilot.kind === 'human').length, 1); assert.equal(new Set(g.planes.map(p => p.q + ',' + p.r)).size, all.length);
@@ -121,6 +122,27 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   }
 }
 
+{ // Real aces: known planes on their own side, dates that fit the plane, the pilot's life and the squadrons, and safe lookups.
+  const Ac = require('./aces.js'), N = require('./names.js'), invented = Object.values(N.LISTS).flatMap(l => l.names), date = /^191[78]-\d\d$/; assert(Ac.LIST.length >= 30); assert.equal(new Set(Ac.LIST.map(a => a.id)).size, Ac.LIST.length);
+  for (const a of Ac.LIST) {
+    assert(a.kills > 4 && A.STYLES[a.style] && a.bio && a.country && !/[<>&"`]/.test(a.name) && !invented.includes(Ac.last(a)), a.id); const types = Object.entries(a.planes); assert(types.length && a.units.length);
+    for (const [, f, t] of a.units) assert(date.test(f) && date.test(t) && f <= t, a.id);
+    for (const [type, x] of types) {
+      const at = (m) => Object.entries(B.P[type].by).some(([s, [f, t]]) => f <= m && t >= m && (s === 'german') === (a.service === 'german')); assert(at(x.from) && at(x.to), `${a.id}: ${type} dates`); assert(date.test(x.from) && x.from <= x.to && (!a.died || x.to <= a.died.slice(0, 7)), `${a.id}: ${type}`);
+      assert(a.units.some(([, f, t]) => f <= x.from && t >= x.from), `${a.id}: no squadron for ${type}`); if (x.paint) assert(x.look && Object.keys(x.paint).every(k => 'wftcbs'.includes(k) || k === 'face'), a.id);
+    }
+  }
+  for (const id of ['constructor', '__proto__', '', undefined, 5, {}]) assert.equal(Ac.get(id), null); assert.equal(Ac.plane('voss', 'constructor'), null);
+  const d = B.dice(3), ai = (type, level, more) => ({ type, side: side(type), pilot: { kind: 'ai', level, ...more } }), me = (type, more) => ({ type, side: side(type), pilot: { id: 'me', name: 'You', kind: 'human', ...more } }); let guests = 0;
+  for (let k = 0; k < 400; k++) {
+    const l = Ac.cast([me('DR1', { pick: 'voss' }), ...Array(8).fill(0).map(() => ai('DR1', 'ace')), ai('CAM', 'veteran'), ai('SE5', 'ace', { pick: 'mccudden' }), ai('SE5', 'ace')], { rand: d.next }), ids = l.map(p => p.pilot.ace).filter(Boolean);
+    assert.equal(new Set(ids).size, ids.length); assert.equal(l[0].pilot.ace, 'voss'); assert.equal(l[0].pilot.name, 'You'); assert.equal(l[9].pilot.ace, undefined); assert.equal(l[10].pilot.name, 'Maj. James McCudden'); assert(l[11].pilot.ace);
+    const g = Ac.cast([me('CAM'), ai('DR1', 'veteran')], { when: '1917-09', guests: true, rand: d.next }), p = g[1].pilot; if (p.guest) { guests++; assert(['voss', 'richthofen', 'wolff'].includes(p.ace) && p.level === 'ace'); }
+    const again = Ac.cast(g, { when: '1917-09', rand: d.next })[1].pilot; assert.equal(again.level, 'veteran'); assert.equal(again.ace, undefined); // the guest doesn't come back when the fight is flown again
+  }
+  assert(guests > 25 && guests < 80); assert.equal(Ac.cast([ai('SS1', 'ace')])[0].pilot.ace, undefined); assert.equal(Ac.cast([ai('DR1', 'ace')], { when: '1917-01' })[0].pilot.ace, undefined);
+  const fixed = ai('DR1', 'ace', { fixed: true, name: 'X' }); assert.deepStrictEqual(Ac.cast([fixed], { guests: true, rand: () => 0 })[0], fixed);
+}
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
 // Each one is also replayed from its records, and its report has to rebuild it exactly.
 const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));
