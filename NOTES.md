@@ -116,7 +116,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   sense. Nothing to do on this yet.
 
 ## Real aces (JT's idea, built 2026-12-31)
-- aces.js holds 32 real pilots: service, squadrons with dates, planes with the months they flew them, victories, style, and paint.
+- aces.js holds 33 real pilots: service, squadrons with dates, planes with the months they flew them, victories, style, and paint.
   The campaign roster can start from this list: id, units, died and the plane dates are there for it.
 - Any computer pilot at ace level is a real ace who flew that plane. Rookies and veterans keep invented names (names.js).
   In scenarios the date has to fit; your own fights ignore dates. No ace sits in two planes. The Siemens-Schuckert D.I has none.
@@ -126,7 +126,8 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - pilot.pick is an ace chosen on purpose, pilot.ace the one in the seat now, pilot.guest one who dropped in by chance.
 - All aces use the same ace skill for now. If a difference is wanted, it goes on the ace entry.
 - The usual Fokker Dr.I is now olive green, because red belongs to Richthofen.
-- Hermann Goering is left out on purpose.
+- Hermann Göring is an opponent only (JT, 2026-12-31): never flown by the player, never a wingman. His entry has foeOnly, Aces.flew() leaves
+  him out unless asked for enemies, and Aces.cast() checks it again. The campaign must do the same. His bio says plainly what he became.
 - Paint sources agree on is given plainly. Anything disputed or not confirmed has an "unsure" line the player can read:
   Lothar's yellow, Voss's and Udet's noses, Richthofen's D.Vs and earlier triplanes, Guynemer's SPAD XIII, Baeumer's colors, Stark's Pfalz D.XII.
 - Months we estimated, because no source gave them: Fonck's change from SPAD VII to XIII, Lufbery's last months on the Nieuport 17,
@@ -143,6 +144,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - English Wikipedia pages of each pilot, and of the planes and squadrons they flew. Lenz: theaerodrome.com.
 - McCudden's red spinner: historynet.com and theaerodrome.com forum (quoting his memoir and High in the Empty Blue).
 - Nungesser's stripes: acepilots.com. Barker's Camel: largescaleplanes.com. Barker's Snipe: RAF Museum.
+- Göring: historynet.com and theaerodrome.com forum. The month he changed from Albatros D.III to D.V is our estimate.
 - Lothar von Richthofen: Eduard, aviationfilm.com and ipmsstockholm.se. Udet's D.III: Eduard kit 8256.
 
 ## Hosting (2026-12-30)

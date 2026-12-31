@@ -6,6 +6,7 @@
 //   A type covers its close relatives: N17 the Nieuport 16 to 24, SE5 the S.E.5, AL5 the D.V, DR1 the F.I prototypes.
 //   paint: w wings, f fuselage, t tail, c nose, b bands in front of the tail, s stripes on the top wing, face: eyes on the nose.
 //   look: the paint in words. unsure: what sources don't agree on or we couldn't confirm.
+// foeOnly: JT wants this pilot met only as an enemy. The player never flies as them and never has them as a wingman. The campaign must keep to this.
 // style is how the computer flies them. units and died are there for the campaign, which leaves everyone's fate to chance.
 const Aces = (() => {
   const RED = '#c22d1c', BLACK = '#22211f', WHITE = '#f1ede0', BLUE = '#26468c', NAVY = '#2b3d63', LILAC = '#b79bc9', FRANCE = [BLUE, WHITE, RED];
@@ -83,6 +84,10 @@ const Aces = (() => {
     { id: 'degelow', name: 'Ltn. Carl Degelow', service: 'german', country: 'Germany', kills: 30, style: 'balanced', units: [['Jasta 7', '1917-08', '1918-05'], ['Jasta 40', '1918-05', '1918-11']],
       bio: 'Led a squadron with a white stag on its planes, and won most of his victories in the last months.',
       planes: { PF3: on('1917-08', '1918-05'), DV7: on('1918-06', '1918-11', { f: BLACK, t: WHITE, b: [WHITE] }, 'black, with a white tail and a white stag with golden antlers') } },
+    { id: 'goring', name: 'Oblt. Hermann Göring', foeOnly: true, service: 'german', country: 'Germany', kills: 22, style: 'balanced', units: [['Jasta 26', '1917-02', '1917-05'], ['Jasta 27', '1917-05', '1918-07'], ['Jagdgeschwader I', '1918-07', '1918-11']],
+      bio: 'The last commander of the Red Baron\'s old wing. He later became one of the top leaders of Nazi Germany, and in 1946 the Nuremberg court convicted him of war crimes and crimes against humanity.',
+      planes: { AL3: on('1917-02', '1917-09', { f: BLACK, t: WHITE, c: WHITE }, 'black, with a white nose and tail'), AL5: on('1917-09', '1918-03'), DR1: on('1918-04', '1918-05', { t: WHITE, c: WHITE }, 'white nose and tail'),
+        DV7: on('1918-06', '1918-11', { w: WHITE, f: WHITE, t: WHITE, c: WHITE }, 'white all over', 'He flew several, and the earlier ones had other colors.') } },
     { id: 'baumer', name: 'Ltn. Paul Bäumer', service: 'german', country: 'Germany', kills: 43, style: 'aggressive', units: [['Jasta 5', '1917-06', '1917-07'], ['Jasta 2 Boelcke', '1917-07', '1918-11']],
       bio: 'Called the Iron Eagle. A dental assistant before the war, he shot down 16 planes in one September.',
       planes: { PF3: on('1917-11', '1918-02', null, 'an edelweiss flower on the side', 'We couldn\'t confirm his plane\'s colors.'), DR1: on('1918-03', '1918-03', null, 'an edelweiss flower on the side', 'We couldn\'t confirm his plane\'s colors.'), DV7: on('1918-09', '1918-11', null, 'an edelweiss flower on the side', 'We couldn\'t confirm his plane\'s colors.') } },
@@ -109,18 +114,20 @@ const Aces = (() => {
   const last = (a) => a.short || a.name.split(' ').pop();
   const plane = (id, type) => { const a = get(id); return a && own(a.planes, type) ? a.planes[type] : null; };
   // Aces who flew this type, most victories first. when ('1917-09') keeps those who flew it that month.
-  const flew = (type, when) => LIST.filter(a => own(a.planes, type) && (!when || (a.planes[type].from <= when && a.planes[type].to >= when))).sort((x, y) => y.kills - x.kills);
+  // Those who may only be enemies are left out unless foe is true.
+  const flew = (type, when, foe = false) => LIST.filter(a => own(a.planes, type) && (foe || !a.foeOnly) && (!when || (a.planes[type].from <= when && a.planes[type].to >= when))).sort((x, y) => y.kills - x.kills);
   const CHANCE = 1 / 8; // how often an ace drops in on a dated fight that has none
   // Puts real aces in the seats. pilot.pick is an ace somebody chose for that seat; pilot.ace is who sits there in this fight.
   // Computer pilots at ace level get one who flew that plane, while there are any left. guests: an extra one may turn up. Pilots marked fixed stay as they are.
   function cast(planes, { when = null, guests = false, rand = Math.random } = {}) {
+    const me = planes.find(p => p.pilot.kind === 'human'), foe = (p) => !!me && p.side !== me.side; // whether this plane is the player's enemy
     const used = new Set(), sit = (p, id, more) => { used.add(id); const a = BY[id]; return { ...p, pilot: { ...p.pilot, ...(p.pilot.kind === 'human' ? {} : { name: a.name, level: 'ace', style: a.style }), ...more, ace: id } }; };
     let out = planes.map((p) => { if (p.pilot.fixed) { if (get(p.pilot.ace)) used.add(p.pilot.ace); return p; } const { ace, guest, ...pilot } = p.pilot; return { ...p, pilot: guest ? { ...pilot, level: 'veteran' } : pilot }; });
-    out = out.map(p => !p.pilot.fixed && plane(p.pilot.pick, p.type) && !used.has(p.pilot.pick) && (p.pilot.kind === 'human' || p.pilot.level === 'ace') ? sit(p, p.pilot.pick) : p);
-    const draw = (p, more) => { const l = flew(p.type, when).filter(a => !used.has(a.id)); return l.length ? sit(p, l[Math.floor(rand() * l.length)].id, more) : p; };
+    out = out.map(p => !p.pilot.fixed && plane(p.pilot.pick, p.type) && (foe(p) || !BY[p.pilot.pick].foeOnly) && !used.has(p.pilot.pick) && (p.pilot.kind === 'human' || p.pilot.level === 'ace') ? sit(p, p.pilot.pick) : p);
+    const draw = (p, more) => { const l = flew(p.type, when, foe(p)).filter(a => !used.has(a.id)); return l.length ? sit(p, l[Math.floor(rand() * l.length)].id, more) : p; };
     out = out.map(p => p.pilot.kind === 'human' || p.pilot.fixed || p.pilot.ace || p.pilot.level !== 'ace' ? p : draw(p));
     if (guests && out.every(p => p.pilot.kind === 'human' || !p.pilot.ace) && rand() < CHANCE) {
-      const open = out.map((p, i) => i).filter(i => out[i].pilot.kind !== 'human' && !out[i].pilot.fixed && flew(out[i].type, when).some(a => !used.has(a.id)));
+      const open = out.map((p, i) => i).filter(i => out[i].pilot.kind !== 'human' && !out[i].pilot.fixed && flew(out[i].type, when, foe(out[i])).some(a => !used.has(a.id)));
       if (open.length) { const i = open[Math.floor(rand() * open.length)]; out[i] = draw(out[i], { guest: true }); }
     }
     return out;

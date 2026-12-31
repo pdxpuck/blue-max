@@ -141,6 +141,15 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
     const again = Ac.cast(g, { when: '1917-09', rand: d.next })[1].pilot; assert.equal(again.level, 'veteran'); assert.equal(again.ace, undefined); // the guest doesn't come back when the fight is flown again
   }
   assert(guests > 25 && guests < 80); assert.equal(Ac.cast([ai('SS1', 'ace')])[0].pilot.ace, undefined); assert.equal(Ac.cast([ai('DR1', 'ace')], { when: '1917-01' })[0].pilot.ace, undefined);
+  { // Göring is only ever an enemy, whatever a setup asks for.
+    let met = 0; const him = (p) => p.pilot.ace === 'goring', types = Object.keys(Ac.get('goring').planes);
+    for (const t of types) { assert(!Ac.flew(t).some(a => a.id === 'goring') && Ac.flew(t, null, true).some(a => a.id === 'goring')); assert(him(Ac.cast([me('CAM'), ai(t, 'ace', { pick: 'goring' })])[1])); }
+    for (let k = 0; k < 300; k++) for (const t of types) {
+      assert(!Ac.cast([me(t, { pick: 'goring' }), ...Array(5).fill(0).map(() => ai(t, 'ace', { pick: 'goring' }))], { rand: d.next }).some(him)); assert(!Ac.cast([ai(t, 'ace', { pick: 'goring' })], { rand: d.next }).some(him));
+      met += Ac.cast([me('CAM'), ai(t, 'ace')], { rand: d.next }).some(him);
+    }
+    assert(met > 50);
+  }
   const fixed = ai('DR1', 'ace', { fixed: true, name: 'X' }); assert.deepStrictEqual(Ac.cast([fixed], { guests: true, rand: () => 0 })[0], fixed);
 }
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
