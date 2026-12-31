@@ -394,7 +394,7 @@ function report() {
   if (g.over && view === null) {
     const won = g.over.side === null ? 'A draw' : g.over.side === me().side ? (many() ? 'Your side wins' : 'You win') : many() ? 'The enemy wins' : `${foes()[0].pilot.name} wins`, top = g.planes[g.over.best];
     const points = many() ? `Top pilot: ${who(top)}, with ${top.score} points${top.kills ? ` and ${top.kills} kill${top.kills > 1 ? 's' : ''}` : ''}.` : `Points: ${me().score} to ${foes()[0].score}.`;
-    o += `<button id="rematch">Fly it again</button><p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
+    o += `<button id="another">New fight</button><button id="rematch">Fly it again</button><p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
   }
   const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => s.seat === S.seat), atMe = shots.filter(s => s.target === S.seat), rest = shots.filter(s => !mine.includes(s) && !atMe.includes(s));
   if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
@@ -404,7 +404,7 @@ function report() {
   rest.forEach(s => p(shotLine(s, rec)[0]));
   rec.log.filter(l => l.seat !== S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
   el.innerHTML = o; el.scrollTop = 0;
-  if ($('rematch')) $('rematch').onclick = () => begin(S.setup);
+  if ($('rematch')) { $('rematch').onclick = () => begin(S.setup); $('another').onclick = () => openSetup(); }
 }
 function alarm() {
   const p = me(), el = $('alarm'), a = [], obs = BM.P[p.type].obs; el.hidden = true;
@@ -450,6 +450,7 @@ function advance() {
   S.game = game; S.history.push(record); S.sel = null; ghost = null; openTurn(); return record;
 }
 function commit() {
+  if (!S || $('fight').hidden) return;
   if (busy || view !== null || S.game.over) return;
   if (!me().out) {
     if (!S.sel || !BM.legal(me()).ok.includes(S.sel)) return;
@@ -485,10 +486,53 @@ function begin(setup) {
   cancelAnimationFrame(raf); busy = false; view = null; ghost = null; if (mode === 'hand') setMode0();
   const full = { ...setup, planes: crew(setup) }, seat = full.planes.findIndex(p => p.pilot.kind === 'human');
   S = { v: 2, setup: full, game: BM.newGame(full), history: [], seat, sel: null, bursts: S ? S.bursts : 'MMMM', tail: null, tails: [], orders: [] };
-  openTurn(); layMap(); drawBursts(); draw(); centre(); save();
+  openTurn(); save(); laid = false; open('fight');
 }
 function centre() { const c = $('chart').parentNode; c.scrollLeft = (c.scrollWidth - c.clientWidth) / 2; }
 const save = () => Store.save(S);
+
+// ---------- Start page ----------
+// Each screen has its own address, so the browser's back button works and a refresh stays where you were.
+let laid = false; // whether the map is drawn for the fight in S
+function show(name) {
+  $('home').hidden = name !== 'home'; $('fight').hidden = name !== 'fight'; hideTip(); leaveMap();
+  if (name === 'home') return drawHome();
+  if (!laid) { laid = true; layMap(); drawBursts(); if (S.sel) pick(S.sel, false); draw(); centre(); } else if (!busy) draw();
+}
+const route = () => show(location.hash === '#fight' && S ? 'fight' : 'home');
+function open(name) { const h = name === 'home' ? '' : '#' + name; if (location.hash !== h) history.pushState(null, '', h || location.pathname + location.search); show(name); scrollTo(0, 0); }
+addEventListener('popstate', route);
+let painted = false;
+function drawHome() {
+  if (!painted) { painted = true; paintSky(); paintSteps(); }
+  const g = S && S.game, scene = S && Scenarios.get(S.setup.scenario), worth = g && (S.history.length || scene || S.setup.scenario === null), name = scene ? scene.name : 'Your own fight';
+  const item = (id, title, text, x = '') => `<button data-go="${id}" ${x}>${title}<small>${text}</small></button>`;
+  $('menu').innerHTML = (worth ? item('fight', g.over ? 'Look back at your last fight' : 'Continue your fight', `${name}, ${g.over ? `finished in ${g.turn - 1} turns` : `turn ${g.turn}`}, flying the ${BM.P[me().type].name}`, `class="wide${g.over ? '' : ' lead'}"`) : '')
+    + item('scenario', 'Single dogfight', `Fly one mission. Choose from ${Scenarios.LIST.length} stories, from January 1917 to the last weeks of the war.`, `class="big${worth && !g.over ? '' : ' lead'}"`)
+    + item('campaign', 'Campaign', 'Follow one pilot through the war. Not ready yet.', 'class="big" disabled') + item('tutorial', 'Tutorial', 'A short guided duel. Not ready yet.', 'disabled') + item('own', 'Build your own fight', 'Pick the planes, the pilots and the odds') + item('help', 'How to play', 'The rules in brief');
+  $('picksHome').innerHTML = [['mirror', 'An even one-on-one, and the easiest place to start.'], ['photos', 'Bring the camera plane home, or stop it.'], ['alone', 'You, a red triplane and three enemies.']].map(([id, t]) => { const s = Scenarios.get(id); return `<button data-scene="${id}">${s.name}<small>${s.date}. ${t}</small></button>`; }).join('');
+}
+$('home').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const go = b.dataset.go;
+  if (b.dataset.scene) { Object.assign(pickS, own(Scenarios.get(b.dataset.scene))); openSetup('scenario', true); }
+  else if (go === 'fight') open('fight'); else if (go === 'help') $('help').showModal(); else if (go) openSetup(go);
+});
+$('homeBtn').onclick = () => open('home');
+// The picture at the top: our own fields and planes, caught in the middle of a fight.
+function paintSky() {
+  const fly = (type, side, x, y, a, k) => `<g transform="translate(${x + 16 * k} ${y + 26 * k}) rotate(${a}) scale(${k})">${shade(type)}</g><g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">${sprite(type, side)}</g>`;
+  const shots = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})" stroke="#fff3c4" stroke-width="4" stroke-linecap="round"><path d="M70 -6h26M118 -6h34M176 -6h26M88 6h30M140 6h26M190 6h34"/></g>`;
+  $('sky').innerHTML = `<g transform="translate(-120 -170) scale(1.05)">${land({ w: 21, h: 15 }).o}</g>${shots(1010, 420, 208)}${fly('SE5', 'allied', 700, 262, 196, 2.5)}${fly('DR1', 'central', 1010, 420, 208, 2.7)}${fly('CAM', 'allied', 1060, 130, 152, 2.2)}`;
+}
+function paintSteps() {
+  const pic = (o) => `<svg viewBox="-37 -37 74 74" aria-hidden="true">${o}</svg>`, small = (t, s, x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(.62)">${sprite(t, s)}</g>`;
+  $('steps').innerHTML = [
+    ['Pick a maneuver', 'Every plane has its own set of turns, slips and loops. Some turn tighter, some run faster.', mini('14R2').replace('<svg', '<svg x="-30" y="-32" width="60" height="64"')],
+    ['Everyone moves at once', 'You choose without seeing what the others chose, so think about where they will be.', small('CAM', 'allied', -14, 12, -60) + small('DR1', 'central', 15, -13, 120)],
+    ['The guns do the rest', 'If an enemy ends up in your sights, you fire. The closer you are, the worse for them.', '<path d="M-6 0H16" stroke="#fff" stroke-width="3" stroke-dasharray="6 4"/>' + small('SE5', 'allied', -19, 0, 0) + small('AL5', 'central', 20, 0, 0)],
+  ].map(([t, p, o]) => `<div class="step">${pic(o)}<div><h3>${t}</h3><p>${p}</p></div></div>`).join('');
+}
+
 
 // ---------- Controls ----------
 let lastPick = { c: '', t: 0 };
@@ -600,7 +644,7 @@ $('map').addEventListener('pointermove', (e) => {
   setCam({ ...cam, x: cam.x - dx * k, y: cam.y - dy * k }); if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) panned = true; Object.assign(drag, { x: e.clientX, y: e.clientY });
 });
 for (const t of ['pointerup', 'pointercancel']) $('map').addEventListener(t, () => { drag = null; });
-const mapSize = new ResizeObserver(() => { if (cam) setCam(cam); }); mapSize.observe($('mapbox'));
+const mapSize = new ResizeObserver(() => { if (cam && $('map').clientWidth) setCam(cam); }); mapSize.observe($('mapbox'));
 $('chart').addEventListener('click', (e) => {
   const b = e.target.closest('[data-c]'); if (!b || busy || S.game.over) return;
   const twice = b.dataset.c === lastPick.c && e.timeStamp - lastPick.t < 450; lastPick = { c: b.dataset.c, t: e.timeStamp };
@@ -674,13 +718,18 @@ function resize(t, n) {
   while (l.length > n) l.pop();
   while (l.length < n) l.push({ type: usual[side][l.length % 5], level: l.length ? l[l.length - 1].level || 'veteran' : 'veteran' });
 }
-$('newBtn').onclick = () => {
-  const s = S.setup, side = s.planes[S.seat].side, pick = (p) => ({ type: p.type, level: p.pilot.level });
-  rows = { mine: [pick(s.planes[S.seat]), ...s.planes.filter((p, i) => p.side === side && i !== S.seat).map(pick)], foes: s.planes.filter(p => p.side !== side).map(pick), fuel: s.fuel, rules: s.rules, board: s.board || 'auto' };
-  if (Scenarios.get(s.scenario)) pickS = { id: s.scenario, seat: S.seat, skill: s.skill || '', rules: s.rules, fuel: s.goal || !Scenarios.get(s.scenario).goal ? s.fuel : Scenarios.get(s.scenario).fuel, board: Scenarios.boards(Scenarios.get(s.scenario)).includes(s.board) ? s.board : Scenarios.get(s.scenario).board };
-  showKind(s.scenario === null ? 'own' : 'scenario'); $('setup').showModal();
+// Opens the New fight screen on one of its two tabs. chosen: keep the scenario already picked instead of the last one flown.
+function openSetup(k, chosen) {
+  const s = S ? S.setup : { scenario: undefined, rules: 'advanced', fuel: 2, planes: [{ type: 'CAM', side: 'allied', pilot: {} }, { type: 'DR1', side: 'central', pilot: { level: 'veteran' } }] };
+  const seat = S ? S.seat : 0, side = s.planes[seat].side, pick = (p) => ({ type: p.type, level: p.pilot.level });
+  rows = { mine: [pick(s.planes[seat]), ...s.planes.filter((p, i) => p.side === side && i !== seat).map(pick)], foes: s.planes.filter(p => p.side !== side).map(pick), fuel: s.fuel, rules: s.rules, board: s.board || 'auto' };
+  const c = Scenarios.get(s.scenario);
+  if (c && !chosen) pickS = { id: c.id, seat, skill: s.skill || '', rules: s.rules, fuel: s.goal || !c.goal ? s.fuel : c.fuel, board: Scenarios.boards(c).includes(s.board) ? s.board : c.board };
+  $('replaces').hidden = !S || !S.history.length || !!S.game.over; $('replaces').textContent = S ? `Starting a new fight replaces the one you have in progress, now at turn ${S.game.turn}.` : '';
+  showKind(k || (s.scenario === null ? 'own' : 'scenario')); $('setup').showModal();
   if (kind === 'scenario') $('scenes').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest' });
-};
+}
+$('newBtn').onclick = () => openSetup();
 $('form').addEventListener('change', (e) => {
   const d = e.target.dataset; if (d.opt) rows[d.opt] = d.opt === 'fuel' ? +e.target.value : e.target.value;
   if (d.row) { const [t, k, f] = d.row.split(','); rows[t][k][f] = e.target.value; }
@@ -724,10 +773,10 @@ addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === docum
 
 function start(data) {
   let old = null; try { old = Store.upgrade(data); } catch (e) {} old = old || Store.load();
-  if (!old) return begin({ rules: 'advanced', fuel: 1, planes: [{ type: 'CAM', side: 'allied', pilot: { id: 'me', name: 'You', kind: 'human' } }, { type: 'DR1', side: 'central', pilot: { kind: 'ai', level: 'veteran' } }] });
-  S = old; if (!S.orders) openTurn(); layMap(); drawBursts(); if (S.sel) pick(S.sel, false); draw(); centre();
+  if (old) { S = old; if (!S.orders) openTurn(); }
+  route();
 }
 const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ ...Report.slim(S), draft: S.draft }));
+if (hot && hot.snapshot) hot.snapshot(() => S ? { ...Report.slim(S), draft: S.draft } : null);
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Blue Max duel</title>
+<title>Blue Max</title>
 <meta name="claude:search" content="A playable World War I dogfight on a hex map, one-on-one or in teams with computer wingmen and enemies. The player picks a maneuver from their plane's chart, all planes move at once, and guns fire by themselves. Dark page with a farmland map, plane cards with damage boxes, a turn log and replays. A solo version of a classic hex board wargame.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -16,6 +16,21 @@ button,select{font:600 16px Barlow,system-ui,sans-serif;color:var(--ink);backgro
 button:hover:not(:disabled),select:hover{border-color:var(--dim)}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#home[hidden],#fight[hidden]{display:none}
+#home{max-width:1120px;margin:0 auto;padding:0 16px 40px;display:grid;gap:16px}
+#hero{position:relative;margin:0 -16px;height:min(52vh,440px);min-height:300px;overflow:hidden;border-radius:0 0 12px 12px;background:#a9ae84}
+#sky{position:absolute;inset:0;width:100%;height:100%}
+#hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1b1e1af2 0,#1b1e1ad9 34%,#1b1e1a00 68%)}
+.pitch{position:absolute;z-index:1;inset:auto auto 32px 28px;max-width:430px}.pitch h1{font-size:clamp(60px,9vw,104px);line-height:.92}.pitch p{margin:12px 0 0;font-size:18px;line-height:1.45}
+#menu{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}#menu button{grid-column:span 2}
+#menu button{text-align:start;padding:14px 16px;font-size:20px;line-height:1.2;display:flex;flex-direction:column;justify-content:flex-start}#menu small{font-size:15px;font-weight:500;color:var(--dim);margin-top:4px;line-height:1.35}
+#menu .lead{background:var(--red);border-color:var(--red)}#menu .wide{grid-column:1/-1}#menu .big{grid-column:span 3;font-size:26px;padding:20px;min-height:128px}#menu .big small{font-size:16px}#menu .lead small{color:#fff}#menu .lead:hover{background:#c83f2b}#menu button:disabled{opacity:1;color:#8d9083;background:none;border-style:dashed}#menu button:disabled small{color:#8d9083}
+#steps,#picksHome{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:12px}
+.step{display:flex;gap:14px;align-items:center}.step>svg{flex:0 0 74px;height:74px;border-radius:8px;background:#a9b083;color:#22301a}.step h3{font-size:19px}.step p{margin:3px 0 0;color:var(--dim);font-size:15.5px}
+#picksHome button{text-align:start;padding:12px 14px;line-height:1.3;font-size:18px}#picksHome small{display:block;font-size:15px;font-weight:500;color:var(--dim);margin-top:3px}
+#home footer{color:var(--dim);font-size:14px}#home footer a{color:var(--blue)}
+#replaces{margin:0 0 10px;color:var(--warn);font-size:15px}
+@media(max-width:640px){#menu button{grid-column:1/-1}#menu .big{font-size:22px;padding:14px;min-height:0}#sky{height:250px;width:560px;left:auto;right:-30px}#menu .big small{font-size:15px}#hero{height:auto;min-height:0;padding:165px 0 20px;border-radius:0}#hero::after{background:linear-gradient(180deg,#1b1e1a00 0,#1b1e1a22 120px,#1b1e1a 215px)}.pitch{position:relative;inset:auto;margin:0 16px}.pitch p{font-size:17px}}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px}
 #status{flex:1 1 240px;font-weight:600;color:var(--warn)}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 16px 32px}
@@ -68,7 +83,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(720px,calc(100vw - 24px));max-height:86vh}
 dialog::backdrop{background:#000a}
 #rulesNow{color:var(--dim);font-size:15px;align-self:center}
-@media(max-width:480px){#rulesNow{flex-basis:100%}header{gap:8px}header button{padding-inline:9px;font-size:15px}}
+@media(max-width:480px){#rulesNow{flex-basis:100%}header{gap:8px}header h1{flex:1 1 auto}header button{padding-inline:9px;font-size:15px}}
 #form{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:14px 0}
 #form>div{display:grid;gap:12px;align-content:start}#form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}#form select{width:100%}
 .unit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 44px;gap:8px;align-items:end}.unit label:only-child{grid-column:1/-1}.unit select{padding:0 6px}.unit button{padding:0;font-size:20px}
@@ -105,8 +120,17 @@ dialog::backdrop{background:#000a}
 </style>
 </head>
 <body>
+<div id="home" hidden>
+  <div id="hero"><svg id="sky" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="pitch"><h1>Blue Max</h1><p>The Western Front, 1917. Your plane is made of wood and cloth, and the enemy is somewhere in the haze. Take a fighter up, pick your moves, and get behind them before they get behind you.</p></div></div>
+  <nav id="menu" aria-label="Main menu"></nav>
+  <section id="how"><h2>How a fight works</h2><div id="steps"></div></section>
+  <section id="tryout"><h2>Good first missions</h2><div id="picksHome"></div></section>
+  <footer>An unofficial fan project based on the board game Blue Max, designed by Phil Hall and published by GDW, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with either.</footer>
+</div>
+<div id="fight" hidden>
 <header>
-  <h1>Blue Max duel</h1>
+  <h1>Blue Max</h1><button id="homeBtn" data-tip="Back to the start page. Your fight is saved">Main menu</button>
   <div id="status" role="status" aria-live="polite"></div>
   <span id="rulesNow"></span><button id="helpBtn" data-tip="The rules in brief">How to play</button>
   <button id="bugBtn" data-tip="Tell us what went wrong and include this duel">Report a problem</button>
@@ -142,11 +166,13 @@ dialog::backdrop{background:#000a}
     <section id="logbox"><h2>Turn log</h2><div id="log" tabindex="0" aria-label="Turn log"></div></section>
   </div>
 </main>
+</div>
 <dialog id="setup" aria-labelledby="setupT">
   <h2 id="setupT">New fight</h2>
   <div id="kind" role="group" aria-label="Kind of fight"><button data-kind="scenario">Scenarios</button><button data-kind="own">Build your own</button></div>
   <div id="scenes"></div>
   <div id="form"></div>
+  <p id="replaces" hidden></p>
   <div class="go"><button id="cancel">Cancel</button><button class="main" id="start">Start the fight</button></div>
 </dialog>
 <dialog id="help" aria-labelledby="helpT">

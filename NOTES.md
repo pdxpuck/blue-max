@@ -46,7 +46,15 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Fights saved before goals existed keep their old settings and have no goal.
 - Not done yet: choosing your own starting hex, real aces in the pilot seats.
 
-## Campaign plan (not started, waiting for JT's go-ahead)
+## Screens and build order (from JT, 2026-12-30)
+- The game opens on a start page, not the map: single dogfight, campaign, tutorial, build your own, how to play, and the fight in progress if there is one.
+  Screens are switched by address (#fight), so the back button and refresh work. The fight is always saved.
+- Order: start page, tutorial (a guided duel), choosing your starting hex, then the first campaign version:
+  the headquarters page, one pilot flown through dated missions, rosters and leaderboard, and hospital, capture and death.
+  Medals, news and transfer offers follow after that.
+- Ideas for if there are more players: a leaderboard across all players, and matchmaking.
+
+## Campaign plan (approved by JT, comes after the starting hex)
 - Raised by JT: does a downed pilot die, or can they walk away from a crash?
 - The BGG Excel game's campaign is no help here: a pilot shot down, crashed or captured is always replaced by a new one with no experience.
   It does treat a plane that can't get off the enemy side as landed there and the pilot as captured.
