@@ -64,7 +64,7 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   15,000 or more. Some chat apps cut links that long, which is why there is a file. Short links need a server, so they can come with accounts.
 - A shared battle is untrusted: Battles.read() strips markup and checks every value. Any new field that reaches the page needs a check there.
 
-## Campaign plan (approved by JT, comes after the starting hex)
+## Campaign plan (approved by JT, comes after real aces)
 - Raised by JT: does a downed pilot die, or can they walk away from a crash?
 - The BGG Excel game's campaign is no help here: a pilot shot down, crashed or captured is always replaced by a new one with no experience.
   It does treat a plane that can't get off the enemy side as landed there and the pilot as captured.
@@ -86,8 +86,14 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
   The news, the rosters and the next mission fit there too.
 - Possible later, JT isn't sure it's needed: other squadrons try to recruit you, as in the old Red Baron game, and an offer from
   one with famous pilots is a big prize. To keep that open, every pilot on the roster has a squadron from the start, and it can change over time.
-- Open question for JT: do real pilots' fates follow history, or are they left to chance?
-- Aces come after campaigns, so a roster entry must fit both kinds of pilot from the start: id, name, side, service, squadron (with dates), planes flown,
+- JT's current thinking (2026-12-31, open for negotiation):
+  - Being shot down: a roll based on how the plane was lost. A fuel explosion kills, gliding down usually means you walk away.
+  - Hospital or prison: the calendar jumps ahead to the day you are back, so nobody actually waits. You lose time to fly and score,
+    and others on the leaderboard can pass you or build a lead. Perhaps offer to fly as other pilots meanwhile.
+  - Real pilots' fates are left to chance, not history. Planes still keep to the dates they served: no Dr.I in 1915.
+  - Players choose who they fly for. That sets their planes and perhaps their start date: Americans came late, so they would start later.
+  - Aces come before the campaign, because the regular game needs them too.
+- A roster entry must fit both kinds of pilot from the start: id, name, side, service, squadron (with dates), planes flown,
   skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
 - The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
 - Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
