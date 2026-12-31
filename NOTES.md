@@ -57,6 +57,12 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - From JT: being out can be a delay instead of an end. A wounded pilot spends time in hospital, and a captured pilot may
   escape, and either one is unavailable for part of the campaign. To decide: how long each lasts, the chance of escape, and who you fly meanwhile.
   For this each campaign pilot needs a status (fit, hospital, prisoner, dead) and the campaign date they are back.
+- From JT: the campaign keeps one roster of pilots for both sides, marking who is available and how likely you are to meet them.
+  Now and then a news item reports what happened to a pilot, even in fights you weren't in ("injured in a crash", "was killed").
+  So each campaign turn also needs quick made-up results for the fights elsewhere. Those can be simple dice, not full fights.
+- Open question for JT: do real pilots' fates follow history, or are they left to chance?
+- Aces come after campaigns, so a roster entry must fit both kinds of pilot from the start: id, name, side, service, planes flown,
+  skill, style, status, back-on date, kills, chance of meeting, and optional real-ace fields (dates at the front, history, paint scheme).
 - The engine doesn't record where a plane fell in summary() yet, though its hex is in the final game state. Add it when campaigns start.
 - Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
 - Other ideas from the Excel game: rookies can't tail until they gain experience, aces choose special skills, new planes go to the best pilots.
