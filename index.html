@@ -17,7 +17,15 @@ button:hover:not(:disabled),select:hover{border-color:var(--dim)}
 button.main{background:var(--red);border-color:var(--red);color:#fff}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-#home[hidden],#fight[hidden]{display:none}
+#home[hidden],#fight[hidden],#hq[hidden]{display:none}
+#hq{max-width:1240px;margin:0 auto;padding-bottom:40px}#hq header{justify-content:flex-start}#hq header [data-hq=home]{margin-inline-start:auto}#hqBody{padding:0 16px}#hq section{padding:16px}#hq p{margin:8px 0}#hq ul,#hq ol{margin:8px 0 0;padding-inline-start:20px}#hq .go{margin-top:14px}
+#hq .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}#hq .cols>div{display:grid;gap:12px}#hq .next{border-inline-start:4px solid var(--red)}#hq .next h2{font-size:30px}#hq .when{color:var(--warn);font-weight:600;margin:0 0 4px}
+#hq .joins{display:flex;gap:14px;align-items:center;margin-top:10px}#hq .joins svg{flex:0 0 96px;height:78px;border-radius:6px;background:#9fb08a}#hq .joins p{margin:0}
+#hq label{display:grid;gap:4px;font-size:14px;color:var(--dim)}#hq select,#hq input{width:100%}#hq input{font:600 16px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px}#hq .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}#recruit{max-width:860px;margin:0 auto}
+#hq .stand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}#hq .news ul{list-style:none;padding:0;display:grid;gap:7px}#hq .news li{display:flex;gap:8px;align-items:baseline}#hq .news small{color:var(--dim);flex:0 0 94px}#hq .hot{font-weight:600}#hq .fate{padding:9px 12px;border-radius:6px;background:var(--raise)}#hq .fate.dead,#hq .fate.prison{background:#5d2018}#hq .fate.hospital{background:#574419}
+#hq .tabs{display:flex;gap:6px;flex-wrap:wrap}#hq .tabs button{flex:1 1 auto;padding:0 10px}#hq .tabs [aria-pressed=true]{background:var(--ink);color:#1b1e1a}#hq .hint{color:var(--dim);font-size:14.5px}#hq summary{cursor:pointer;min-height:36px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}#hq details{margin-top:8px}
+#hq table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:10px}#hq th{color:var(--dim);font-weight:500;text-align:start;font-size:13.5px}#hq td,#hq th{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}#hq :is(td,th):is(:nth-child(3),:nth-child(4)){text-align:end;font-variant-numeric:tabular-nums}#hq td small{display:block;color:var(--dim);font-size:13.5px;line-height:1.3}#hq tr.me td{background:#2f4b63}#hq tr.me td small{color:#cfe2f3}#hq tr.dead b{color:var(--dim);text-decoration:line-through}#hq .real{color:var(--warn)}#hq .quit{text-align:end}#hq .quit button{background:none;color:var(--dim);font-size:15px}
+@media(max-width:900px){#hq .cols{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){#hq td,#hq th{padding-inline-end:6px}#hq .go button{flex:1 1 auto}}
 #home{max-width:1120px;margin:0 auto;padding:0 16px 40px;display:grid;gap:16px}
 #hero{position:relative;margin:0 -16px;height:min(52vh,440px);min-height:300px;overflow:hidden;border-radius:0 0 12px 12px;background:#a9ae84}
 #sky{position:absolute;inset:0;width:100%;height:100%}
@@ -135,6 +143,10 @@ dialog::backdrop{background:#000a}
   <section id="tryout"><h2>Good first missions</h2><div id="picksHome"></div></section>
   <footer><p class="studio"><a href="https://shellbackstudio.xyz">Shellback Studio</a> Crafting what's missing.</p><p>This game is an unofficial fan project by Shellback Studio, based on the board game Blue Max, designed by Phil Hall and published by GDW, using the rules of the online version at <a href="https://www.youplayit.net/">YouPlayIt</a>. Not affiliated with any of them.</p></footer>
 </div>
+<div id="hq" hidden>
+  <header><h1>Headquarters</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button data-hq="home">Main menu</button></header>
+  <div id="hqBody"></div>
+</div>
 <div id="fight" hidden>
 <header>
   <h1>Blue Max</h1><button class="ver" data-tip="What's new in this version"></button><button class="newer" hidden></button><button id="homeBtn" data-tip="Back to the start page. Your fight is saved">Main menu</button>
@@ -239,6 +251,8 @@ dialog::backdrop{background:#000a}
 <script src="report.js"></script>
 <script src="store.js"></script>
 <script src="battles.js"></script>
+<script src="campaign.js"></script>
+<script src="hq.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

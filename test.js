@@ -158,6 +158,43 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
   const page = Bd.page(); assert(page.includes("v: '" + V.NOW + "'") && page.includes('function checkNewer'));
   assert(Bd.refuse('new', '0.9.0', { v: '0.9.0', html: 'old' }) && Bd.refuse('new', '0.8.0', { v: '0.9.0', html: 'old' })); assert.equal(Bd.refuse('new', '0.9.1', { v: '0.9.0', html: 'old' }), ''); assert.equal(Bd.refuse('same', '0.9.0', { v: '0.9.0', html: 'same' }), ''); assert.equal(Bd.refuse('new', '0.9.0', null), '');
 }
+const J0 = (x) => JSON.parse(JSON.stringify(x));
+{ // Campaigns: every ace has a squadron here, planes fit their dates, the war runs to the Armistice, and fates follow the dice.
+  const C = require('./campaign.js'), Ac = require('./aces.js'), ok = (type, m, service) => { const w = B.P[type].by[service]; return w && w[0] <= m && w[1] >= m; };
+  for (const [id, s] of Object.entries(C.SQUADS)) if (!s.far) for (let day = 0; day < C.END; day += 30) { const m = C.month(day); if (C.active(id, m)) assert(ok(C.squadType(id, m), m, s.service), `${id} ${m} ${C.squadType(id, m)}`); }
+  assert.equal(C.say(0), '1 January 1917'); assert.equal(C.say(C.END), '11 November 1918'); assert.equal(C.dayOf('1918-04'), 455);
+  const check = (c) => {
+    const m = C.month(c.day), x = c.mission; assert.equal(new Set(c.roster.map(e => e.id)).size, c.roster.length); assert(c.roster.length < 420 && JSON.stringify(c).length < 120000); if (!x) return;
+    const set = C.setup(c), you = set.planes.filter(p => p.pilot.kind === 'human'), g = B.newGame(set); assert.equal(you.length, 1); assert.equal(you[0].pilot.id, c.flying); assert.equal(new Set(x.planes.map(p => p.id)).size, x.planes.length);
+    for (const p of set.planes) { assert.equal(side(p.type), p.side); assert(Object.values(B.P[p.type].by).some(([a, b]) => a <= m && b >= m), `${p.type} ${m}`); assert(p.pilot.ace !== 'goring' || p.side !== you[0].side); assert(p.pilot.fixed && C.get(c, p.pilot.id).status === 'fit'); }
+    if (g.goal) assert(B.P[g.planes[g.goal.seat].type].obs && g.goal.spots.every(([q, r]) => B.onBoard(g.board, q, r)));
+  };
+  let kinds = new Set(), n = 0;
+  for (const service of Object.keys(C.STARTS)) for (const from of C.STARTS[service].starts) {
+    const l = C.choices(service, from); assert(l.length);
+    for (const squad of l) {
+      const c = C.start({ name: 'Lt. Test', service, from, squad, seed: 7 + n++ }), again = C.start({ name: 'Lt. Test', service, from, squad, seed: 6 + n }); assert.deepStrictEqual(c, again); // the same seed is the same war
+      assert.equal(C.month(c.day), from); if (service === 'german') assert(!c.roster.some(e => e.ace === 'goring')); else assert(c.roster.some(e => e.ace === 'goring')); assert(!C.acesIn(squad, from).some(t => /ring$/.test(t)));
+      check(c); if (squad !== l[n % l.length]) continue; let d = J0(c); assert(C.upgrade(d)); while (!d.over) { if (d.mission) kinds.add(d.mission.kind); C.rest(d); check(d); } assert.equal(d.over, 'peace'); assert(C.leaders(d)[0].kills > 20 && C.leaders(d)[0].kills < 160);
+      if (from === '1917-01' && service === 'american') assert.equal(C.me(d).service, 'american');
+      d = J0(c); C.me(d).status = 'hospital'; C.me(d).back = d.day + 40; const w = C.mates(d)[0]; assert(C.standIn(d, w.id) && d.flying === w.id); check(d); const day = d.day; C.wait(d); assert(d.flying === d.me && C.me(d).status === 'fit' && d.day >= day + 30); check(d);
+      d = J0(c); C.me(d).status = 'prison'; C.me(d).back = null; C.wait(d); assert.equal(d.over, 'peace');
+    }
+  }
+  assert.equal(kinds.size, 5); assert.equal(C.upgrade({ v: 2 }), null); assert.equal(C.upgrade(null), null); void Ac;
+  // Fates. The west half is Allied ground.
+  const p = (o) => ({ side: 'allied', q: 2, r: 0, engine: 5, fuel: 9, wounded: false, out: null, ...o }), roll = (k) => ({ die: () => k, n: () => 0 }), F = (o, k, b) => C.fate(p(o), 20, b, roll(k)).end;
+  for (let k = 1; k < 7; k++) { assert.equal(F({ out: 'exploded' }, k), 'dead'); assert.equal(F({ out: 'pilot' }, k), 'dead'); assert.equal(F({}, k), 'fit'); assert.equal(F({ out: 'home', engine: 0 }, k), 'fit'); assert.equal(F({ q: 15, engine: 0 }, k), k < 5 ? 'prison' : 'fit'); assert.equal(F({ engine: 0 }, k), k < 2 ? 'hospital' : 'fit');
+    assert.equal(F({ out: 'shot' }, k), k < 3 ? 'dead' : k < 6 ? 'hospital' : 'fit'); assert.equal(F({ out: 'shot' }, k, true), k < 4 ? 'dead' : k < 6 ? 'hospital' : 'fit'); assert.equal(F({ out: 'shot', q: 15 }, k), k < 3 ? 'dead' : 'prison'); assert.equal(F({ out: 'shot', q: 15, side: 'central' }, 4), 'hospital'); }
+  // A few fights flown for real, each counted once.
+  const c = C.start({ name: 'Lt. Test', service: 'british', from: '1917-09', squad: 'n8', seed: 3 }); let flown = 0;
+  while (flown < 6 && !c.over) {
+    if (!c.mission) { C.wait(c); continue; } const set = C.setup(c); set.planes.forEach(q => { if (q.pilot.kind === 'human') q.pilot = { ...q.pilot, kind: 'ai', level: 'ace', style: 'balanced' }; });
+    let g = B.newGame(set); const h = [], luck = B.dice(flown).next, sum = () => c.roster.reduce((s, e) => s + e.sorties, 0), was = sum(); while (!g.over) { const r = B.resolve(g, A.plan(g, A.tails(g), undefined, luck)); g = r.game; h.push(r.record); }
+    const kept = J0(c); assert(C.finish(c, set, g, h)); assert(!C.finish(c, set, g, h)); assert.equal(sum(), was + set.planes.length); assert(c.log.length && c.after.fate); const twin = J0(kept); C.finish(twin, set, g, h); assert.deepStrictEqual(J0(twin), J0(c)); check(c); flown++; if (c.over === 'dead') { C.enlist(c, 'Lt. Next', 'n8'); check(c); }
+  }
+  console.log('Campaign check passed.');
+}
 // Whole fights with every plane, rule set and several sizes. resolve() throws on any illegal move.
 // Each one is also replayed from its records, and its report has to rebuild it exactly.
 const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));

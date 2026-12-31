@@ -105,6 +105,19 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Give campaign pilots an id and pilot.fixed so names.js leaves them alone. Retire the names of pilots who die.
 - Other ideas from the Excel game: rookies can't tail until they gain experience, aces choose special skills, new planes go to the best pilots.
 
+## Campaign, first version (built 2026-12-31, v1.0.0)
+- campaign.js is the war (no page code, tested in node), hq.js draws the headquarters page, ui.js handles its buttons.
+- The whole campaign is one saved object (blue-max-campaign). A mission in the air has its own place (blue-max-mission), next to blue-max-duel.
+- Every campaign simulates the war from 1 January 1917 to the start date first, so the others have scores when you arrive. All scores count from that day.
+- Missions come every 4 to 9 days, 4 to 12 in winter. Kinds: free hunt, line patrol, big push, escort the camera, stop the camera.
+  The first six missions have one enemy fewer. Three enemy squadrons are opposite you at a time and are met most.
+- Fates (Campaign.fate): fuel explosion or pilot hit, dead. Otherwise shot down, 3 or more on a die lives, 4 or more if burned: hospital or, over
+  enemy ground, prison. Gliding down on enemy ground, 5 or more gets back. Prisoners escape with 1 chance in 3 a month, others 1 in 15.
+- Tested with computer pilots in the player's seat: at ace level a pilot lasts about 5 to 8 missions, but they never break off to save themselves.
+- Göring is not on the roster at all in a German campaign.
+- Squadron plane dates (SQUADS) are our approximations around the plane dates and ace records, not looked up one by one. Barker and the Italian front: he can't be met until October 1918.
+- Not in yet: medals, transfer offers, more news, promotions, special skills.
+
 ## Rule questions from playtesting
 - Gliding has no time limit in the flat rules. JT chose to keep the rules as they are, without a forced-landing
   house rule, and to consider tweaks as playtesting goes on (2026-12-30).

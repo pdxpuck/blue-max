@@ -4,6 +4,9 @@
 const Version = (() => {
   // Newest first. The top one is the version you are running.
   const NEWS = [
+    { v: '1.0.0', what: ['The campaign is here. Choose a country and a squadron, and fly one pilot through dated missions to the Armistice.',
+      'Headquarters shows your next mission, the news, a leaderboard and the pilots on both sides. The war goes on around you, and chance decides how the real aces fare.',
+      'Being shot down can mean a hospital bed, a prison camp or the end. You can fly as a squadron mate while your own pilot is out.', 'Your campaign mission and any other fight are kept side by side.'] },
     { v: '0.9.1', what: ['An Objective button during a fight shows the story, how to win and how the fight stands.'] },
     { v: '0.9.0', what: ['The game now has version numbers. You see this one on every screen and in problem reports, and the game tells you when a newer one is out.',
       '33 real aces to meet, pick by name or fly as, with their own flying styles and paint. One of them is only ever an enemy.',

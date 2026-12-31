@@ -478,13 +478,13 @@ function aceNews() {
 }
 function report() {
   const g = S.game, rec = S.history[view === null ? S.history.length - 1 : view], el = $('report');
-  const scene = Scenarios.get(S.setup.scenario);
+  const scene = story();
   if (!rec) { el.innerHTML = `${scene ? `<p><b>${scene.name}, ${scene.date}.</b> ${scene.story}</p>` : ''}${aceNews()}<p>Pick a maneuver, then commit. Your guns fire by themselves if an enemy ends up in the shaded hexes ahead of you.</p>`; return; }
   let o = ''; const p = (t) => { if (t) o += `<p>${t}</p>`; }, ends = rec.log.filter(l => l.end);
   if (g.over && view === null) {
     const won = g.over.side === null ? 'A draw' : g.over.side === me().side ? (many() ? 'Your side wins' : 'You win') : many() ? 'The enemy wins' : `${foes()[0].pilot.name} wins`, top = g.planes[g.over.best];
     const points = many() ? `Top pilot: ${who(top)}, with ${top.score} points${top.kills ? ` and ${top.kills} kill${top.kills > 1 ? 's' : ''}` : ''}.` : `Points: ${me().score} to ${foes()[0].score}.`;
-    o += `${S.setup.tutorial || S.replay ? '' : `<div class="ends"><button id="another">New fight</button><button id="rematch">Fly it again</button><button id="keep"${S.kept ? ' disabled' : ''}>${S.kept ? 'Battle saved' : 'Save this battle'}</button></div>`}<p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
+    o += `${S.setup.tutorial || S.replay ? '' : `<div class="ends">${S.setup.campaign ? '<button id="toHq" class="main">Back to headquarters</button>' : '<button id="another">New fight</button><button id="rematch">Fly it again</button>'}<button id="keep"${S.kept ? ' disabled' : ''}>${S.kept ? 'Battle saved' : 'Save this battle'}</button></div>`}<p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
   }
   const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => s.seat === S.seat), atMe = shots.filter(s => s.target === S.seat), rest = shots.filter(s => !mine.includes(s) && !atMe.includes(s));
   if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
@@ -495,7 +495,8 @@ function report() {
   rest.forEach(s => p(shotLine(s, rec)[0]));
   rec.log.filter(l => l.seat !== S.seat && !l.shot && !l.end).forEach(l => p(eventLine(l, rec)));
   el.innerHTML = o; el.scrollTop = 0;
-  if ($('rematch')) { $('rematch').onclick = () => begin(S.setup); $('another').onclick = () => openSetup(); $('keep').onclick = keepFight; }
+  if ($('rematch')) { $('rematch').onclick = () => begin(S.setup); $('another').onclick = () => openSetup(); }
+  if ($('toHq')) $('toHq').onclick = () => open('campaign'); if ($('keep')) $('keep').onclick = keepFight;
 }
 // Why a plane has nothing left to fly but a stall: the limits that would each have to go, or all of them when no single one is enough.
 function stallLimits(p) {
@@ -608,6 +609,7 @@ function play(rec, then, after) {
 }
 // Names, styles and real aces are dealt out fresh for each fight. A setup that already names its pilots keeps them.
 function crew(setup) {
+  if (setup.planes.every(p => p.pilot.fixed)) return setup.planes; // a campaign mission names everybody
   const scene = Scenarios.get(setup.scenario), when = scene ? Scenarios.when(scene) : null, ps = Aces.cast(setup.planes, { when, guests: !!scene && !setup.skill });
   const st = Object.keys(AI.STYLES), { names, recent } = Names.deal(ps.map(p => p.type), Store.recentNames(), Math.random, when);
   Store.keepNames(recent);
@@ -620,7 +622,7 @@ function begin(setup) {
   S = { v: 2, setup: full, game: BM.newGame(full), history: [], seat, sel: null, bursts: S ? S.bursts : 'MMMM', tail: null, tails: [], orders: [] };
   if (setup.tutorial) { S.card = 0; S.bursts = 'MMMM'; }
   if (own) { S.placing = true; S.tails = S.orders = S.game.planes.map(() => null); } else openTurn();
-  save(); laid = false; open(setup.tutorial ? 'tutorial' : 'fight');
+  save(); laid = false; open(setup.tutorial ? 'tutorial' : setup.campaign ? 'mission' : 'fight');
 }
 function centre() { const c = $('chart').parentNode; c.scrollLeft = (c.scrollWidth - c.clientWidth) / 2; }
 const side0 = () => S && (S.setup.tutorial || S.replay); // the tutorial and replays never replace the fight in progress
@@ -634,7 +636,7 @@ function aboutFight() {
   return `${won} in ${n} turn${n > 1 ? 's' : ''}, flying the ${BM.P[me().type].name}. ${g.planes.filter(p => p.side === me().side).length} against ${foes().length}.`;
 }
 async function keepFight() {
-  const scene = Scenarios.get(S.setup.scenario), from = S.replay, what = { s: S, x: { title: from ? from.title : scene ? scene.name : many() ? 'My big fight' : 'My duel', by: from ? from.by : '', at: from ? from.at : Date.now(), about: aboutFight() } };
+  const scene = story(), from = S.replay, what = { s: S, x: { title: from ? from.title : scene ? scene.name : many() ? 'My big fight' : 'My duel', by: from ? from.by : '', at: from ? from.at : Date.now(), about: aboutFight() } };
   sharing = null; if (Battles.list().length >= Battles.MAX) { waiting = what; return openBattles(`All ${Battles.MAX} slots are full. Choose a battle to replace.`); }
   await keepIn(what);
 }
@@ -706,13 +708,16 @@ function drawBanner() {
 // Each screen has its own address, so the browser's back button works and a refresh stays where you were.
 let laid = false; // whether the map is drawn for the fight in S
 function show(name) {
-  $('home').hidden = name !== 'home'; $('fight').hidden = name === 'home'; hideTip(); leaveMap();
-  if (S && (S.setup.tutorial ? name !== 'tutorial' : S.replay && name !== S.replay.hash)) {
-    rolling = false; cancelAnimationFrame(raf); busy = false; view = null; ghost = null; S = null; resume(Store.load()); }
-  if (name === 'home' || !S) { $('home').hidden = false; $('fight').hidden = true; return drawHome(); }
+  hideTip(); leaveMap();
+  const kind = !S ? '' : S.setup.tutorial ? 'tutorial' : S.replay ? S.replay.hash : S.setup.campaign ? 'mission' : 'fight', other = kind === 'fight' ? name === 'mission' : name !== kind;
+  if (S ? other : name === 'mission') { rolling = false; cancelAnimationFrame(raf); busy = false; view = null; ghost = null; S = null; resume(Store.load(name === 'mission')); }
+  if (name === 'mission' && !S) { name = 'campaign'; history.replaceState(null, '', '#campaign'); resume(Store.load()); }
+  if (name !== 'campaign' && !S) name = 'home';
+  $('home').hidden = name !== 'home'; $('hq').hidden = name !== 'campaign'; $('fight').hidden = name === 'home' || name === 'campaign';
+  if (name === 'home') return drawHome(); if (name === 'campaign') return drawHq();
   if (!laid) { laid = true; layMap(); drawBursts(); if (S.sel) pick(S.sel, false); draw(); centre(); } else if (!busy) draw();
 }
-const route = () => { const h = location.hash; if (h === '#tutorial' && !(S && S.setup.tutorial)) begin(Tutorial.setup); else if (/^#(saved-|battle=)/.test(h) && !(S && S.replay && S.replay.hash === h.slice(1))) openBattle(h.slice(1)); else show(S && S.replay && S.replay.hash === h.slice(1) ? S.replay.hash : h === '#tutorial' ? 'tutorial' : h === '#fight' && S ? 'fight' : 'home'); };
+const route = () => { const h = location.hash; if (h === '#tutorial' && !(S && S.setup.tutorial)) begin(Tutorial.setup); else if (/^#(saved-|battle=)/.test(h) && !(S && S.replay && S.replay.hash === h.slice(1))) openBattle(h.slice(1)); else show(S && S.replay && S.replay.hash === h.slice(1) ? S.replay.hash : h === '#tutorial' ? 'tutorial' : h === '#fight' && S ? 'fight' : h === '#mission' || h === '#campaign' ? h.slice(1) : 'home'); };
 function resume(old) { if (old) { S = old; laid = false; if (!S.orders) openTurn(); } }
 function open(name) { const h = name === 'home' ? '' : '#' + name; if (location.hash !== h) history.pushState(null, '', h || location.pathname + location.search); show(name); scrollTo(0, 0); }
 addEventListener('popstate', route);
@@ -723,13 +728,13 @@ function drawHome() {
   const item = (id, title, text, x = '') => `<button data-go="${id}" ${x}>${title}<small>${text}</small></button>`;
   $('menu').innerHTML = (worth ? item('fight', g.over ? 'Look back at your last fight' : 'Continue your fight', `${name}, ${g.over ? `finished in ${g.turn - 1} turns` : `turn ${g.turn}`}, flying the ${BM.P[me().type].name}`, `class="wide${g.over ? '' : ' lead'}"`) : '')
     + item('scenario', 'Single dogfight', `Fly one mission. Choose from ${Scenarios.LIST.length} stories, from early 1917 to the last weeks of the war.`, `class="big${worth && !g.over ? '' : ' lead'}"`)
-    + item('campaign', 'Campaign', 'Follow one pilot through the war. Not ready yet.', 'class="big" disabled') + item('tutorial', 'Tutorial', 'Learn to move, shoot and tail in one short guided duel') + item('own', 'Build your own fight', 'Pick the planes, the pilots and the odds') + item('battles', 'Saved battles', 'Watch your best fights again, or share them') + item('help', 'How to play', 'The rules in brief');
+    + item('campaign', 'Campaign', campaignLine(), 'class="big"') + item('tutorial', 'Tutorial', 'Learn to move, shoot and tail in one short guided duel') + item('own', 'Build your own fight', 'Pick the planes, the pilots and the odds') + item('battles', 'Saved battles', 'Watch your best fights again, or share them') + item('help', 'How to play', 'The rules in brief');
   $('picksHome').innerHTML = [['mirror', 'An even one-on-one, and the easiest place to start.'], ['photos', 'Bring the camera plane home, or stop it.'], ['alone', 'You, a red triplane and three enemies.']].map(([id, t]) => { const s = Scenarios.get(id); return `<button data-scene="${id}">${s.name}<small>${s.date}. ${t}</small></button>`; }).join('');
 }
 $('home').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const go = b.dataset.go;
   if (b.dataset.scene) { Object.assign(pickS, own(Scenarios.get(b.dataset.scene))); openSetup('scenario', true); }
-  else if (go === 'fight') open('fight'); else if (go === 'tutorial') begin(Tutorial.setup); else if (go === 'help') $('help').showModal(); else if (go === 'battles') openBattles(); else if (go) openSetup(go);
+  else if (go === 'fight') open('fight'); else if (go === 'tutorial') begin(Tutorial.setup); else if (go === 'help') $('help').showModal(); else if (go === 'battles') openBattles(); else if (go === 'campaign') open('campaign'); else if (go) openSetup(go);
 });
 $('homeBtn').onclick = () => open('home');
 // The picture at the top: our own fields and planes, caught in the middle of a fight.
@@ -943,12 +948,12 @@ function resize(t, n) {
 }
 // Opens the New fight screen on one of its two tabs. chosen: keep the scenario already picked instead of the last one flown.
 function openSetup(k, chosen) {
-  const from = S && !S.replay, s = from ? S.setup : { scenario: undefined, rules: 'advanced', fuel: 2, planes: [{ type: 'CAM', side: 'allied', pilot: {} }, { type: 'DR1', side: 'central', pilot: { level: 'veteran' } }] };
+  const from = S && !S.replay && !S.setup.campaign, s = from ? S.setup : { scenario: undefined, rules: 'advanced', fuel: 2, planes: [{ type: 'CAM', side: 'allied', pilot: {} }, { type: 'DR1', side: 'central', pilot: { level: 'veteran' } }] };
   const seat = from ? S.seat : 0, side = s.planes[seat].side, pick = (p) => ({ type: p.type, level: p.pilot.guest ? 'veteran' : p.pilot.level, ace: s.scenario === null && p.pilot.pick || '' });
   rows = { mine: [pick(s.planes[seat]), ...s.planes.filter((p, i) => p.side === side && i !== seat).map(pick)], foes: s.planes.filter(p => p.side !== side).map(pick), fuel: s.fuel, rules: s.rules, board: s.board || 'auto', place: s.scenario === null && s.place || 'area' };
   const c = Scenarios.get(s.scenario);
   if (c && !chosen) pickS = { id: c.id, seat, skill: s.skill || '', rules: s.rules, fuel: s.goal || !c.goal ? s.fuel : c.fuel, board: Scenarios.boards(c).includes(s.board) ? s.board : c.board, place: s.place || c.place || 'exact', as: (s.planes[seat].pilot.pick || '') === ((c.aces || {})[seat] || '') ? null : s.planes[seat].pilot.pick || '' };
-  const kept = side0() ? Store.load() : S, risk = kept && kept.history.length && !kept.game.over;
+  const kept = side0() || S && S.setup.campaign ? Store.load() : S, risk = kept && kept.history.length && !kept.game.over;
   $('replaces').hidden = !risk; $('replaces').textContent = risk ? `Starting a new fight replaces the one you have in progress, now at turn ${kept.game.turn}.` : '';
   showKind(k || (s.scenario === null ? 'own' : 'scenario')); $('setup').showModal();
   if (kind === 'scenario') $('scenes').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest' });
@@ -966,6 +971,47 @@ $('form').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.size) { resize('mine', +d.size); resize('foes', +d.size); } else if (d.add) resize(d.add, rows[d.add].length + 1); else if (d.drop) { const [t, k] = d.drop.split(','); rows[t].splice(+k, 1); } else return;
   drawForm(); const again = $('form').querySelector(d.size ? `[data-size="${d.size}"]` : `[data-add="${d.add || d.drop.split(',')[0]}"]`); if (again) again.focus();
+});
+// ---------- Campaign ----------
+let war = null, fresh = null, tab = 'top', everyone = false, asking = null; // the campaign; the new pilot's form, when open
+const loadWar = () => { try { return Campaign.upgrade(Store.campaign()); } catch (e) { return null; } };
+const picture = (type, side) => `<svg viewBox="-38 -31 76 62" aria-hidden="true"><g transform="rotate(-90)">${sprite(type, side)}</g></svg>`;
+function campaignLine() {
+  const c = loadWar(); if (!c) return 'Follow one pilot through the war, mission by mission, with the real aces around you.'; const e = Campaign.me(c), d = document.createElement('i');
+  d.textContent = `${e.name}, ${e.kills} ${e.kills === 1 ? 'victory' : 'victories'}, ${c.over ? c.over === 'dead' ? 'killed in action' : 'war over' : Campaign.say(c.mission ? c.mission.day : c.day)}`; return d.innerHTML;
+}
+const keepWar = () => { if (!Store.keepCampaign(war)) $('hqBody').insertAdjacentHTML('afterbegin', '<section>Your browser has no room to save this campaign. Delete a saved battle to make room.</section>'); };
+function drawHq() {
+  war = loadWar(); const f = Store.load(true); let flight = !!(war && war.mission && f && f.setup.campaign && f.setup.campaign.n === war.mission.n && f.setup.campaign.war === war.key);
+  // A finished mission is counted here, once, however the player got back.
+  if (flight && f.game.over) { Campaign.finish(war, f.setup, f.game, f.history); Store.dropMission(); keepWar(); flight = false; } else if (f && !flight) Store.dropMission();
+  if (!war && !fresh) fresh = newPilot(); if (fresh && fresh.again && (!war || war.over !== 'dead')) fresh = war ? null : newPilot();
+  $('hqBody').innerHTML = fresh ? HQ.form(fresh, RULES, picture, fresh.again ? war : null) + (war ? '<p class="quit"><button data-hq="cancel">Back to my campaign</button></p>' : '') : HQ.page(war, { inFlight: flight, picture, tab, all: everyone });
+}
+const NEWBIE = { british: 'Lt. Newcomer', american: 'Lt. Newcomer', french: 'S/Lt. Newcomer', german: 'Ltn. Newcomer' };
+const newPilot = (again) => { const f = { name: NEWBIE.british, service: 'british', from: '1917-01', squad: '', rules: 'advanced', again: !!again }; if (again) { f.service = Campaign.me(war).service; f.rules = war.rules; f.squad = Campaign.me(war).squad; } return fit(f); };
+// Keeps the choices possible: a start this country has, and a squadron that exists by then.
+function fit(f) {
+  if (Object.values(NEWBIE).includes(f.name)) f.name = NEWBIE[f.service];
+  if (!f.again && !Campaign.STARTS[f.service].starts.includes(f.from)) f.from = Campaign.STARTS[f.service].starts[0];
+  const l = Campaign.choices(f.service, f.again ? Campaign.month(war.day) : f.from); if (!l.includes(f.squad)) f.squad = l[0]; return f;
+}
+$('hq').addEventListener('input', (e) => { if (e.target.dataset.new === 'name') fresh.name = e.target.value; });
+$('hq').addEventListener('change', (e) => { const k = e.target.dataset.new; if (!k || k === 'name') return; fresh[k] = e.target.value; fit(fresh); drawHq(); $('hqBody').querySelector(`[data-new="${k}"]`).focus(); });
+$('hq').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-hq],[data-tab]'); if (!b) return; const k = b.dataset.hq;
+  if (b.dataset.tab) { tab = b.dataset.tab; everyone = false; drawHq(); return $('hqBody').querySelector(`[data-tab="${tab}"]`).focus({ preventScroll: true }); }
+  if (k === 'home') return open('home'); if (k === 'all') { everyone = !everyone; return drawHq(); }
+  if (k === 'fly') { const f = Store.load(true); if (f) return open('mission'); const s = Campaign.setup(war, war.rules); s.campaign.war = war.key; return begin(s); }
+  if (k === 'fresh') { // a running campaign asks first
+    if (war && !war.over && asking !== 'fresh') { asking = 'fresh'; b.textContent = 'This ends your campaign for good. Sure?'; return; } fresh = newPilot(); }
+  else if (k === 'again') fresh = newPilot(true); else if (k === 'cancel') fresh = null;
+  else if (k === 'start' || k === 'enlist') {
+    const name = Battles.words(fresh.name, 28) || NEWBIE[fresh.service];
+    if (k === 'start') { war = Campaign.start({ name, service: fresh.service, from: fresh.from, squad: fresh.squad, seed: Math.floor(Math.random() * 4294967296) }); war.key = Math.random().toString(36).slice(2, 10); tab = 'top'; Store.dropMission(); } else Campaign.enlist(war, name, fresh.squad);
+    war.rules = fresh.rules; fresh = null; keepWar();
+  } else if (k === 'rest') { Campaign.rest(war); keepWar(); } else if (k === 'wait') { Campaign.wait(war); keepWar(); } else if (k === 'stand') { Campaign.standIn(war, $('standIn').value); keepWar(); }
+  asking = null; drawHq(); scrollTo(0, 0);
 });
 // ---------- Version ----------
 // Version.NOW comes with the code in this page, so it is what is really running. version.json on the site says what the newest one is.

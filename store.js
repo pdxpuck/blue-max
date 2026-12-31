@@ -30,11 +30,17 @@ const Store = (() => {
     if (s.v === 1) s = fromV1(s);
     return s.v === 2 && s.game.planes.every(p => B.P[p.type]) ? s : null;
   }
-  function load() { try { return upgrade(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
-  function save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...Pack.slim(s), draft: s.draft })); } catch (e) {} }
+  // A campaign mission has a place of its own, so it and any other fight in progress never replace each other.
+  const MISSION = 'blue-max-mission', CAMPAIGN = 'blue-max-campaign';
+  function load(mission) { try { return upgrade(JSON.parse(localStorage.getItem(mission ? MISSION : KEY))); } catch (e) { return null; } }
+  function save(s) { try { localStorage.setItem(s.setup.campaign ? MISSION : KEY, JSON.stringify({ ...Pack.slim(s), draft: s.draft })); } catch (e) {} }
+  // The campaign itself. Returns whether it could be saved. null removes the campaign or the mission.
+  function campaign() { try { return JSON.parse(localStorage.getItem(CAMPAIGN)); } catch (e) { return null; } }
+  function keepCampaign(c) { try { if (c) localStorage.setItem(CAMPAIGN, JSON.stringify(c)); else localStorage.removeItem(CAMPAIGN); return true; } catch (e) { return false; } }
+  function dropMission() { try { localStorage.removeItem(MISSION); } catch (e) {} }
   // Surnames from the last few fights, so the same pilots don't keep turning up.
   function recentNames() { try { const l = JSON.parse(localStorage.getItem(KEY + '-names')); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function keepNames(l) { try { localStorage.setItem(KEY + '-names', JSON.stringify(l)); } catch (e) {} }
-  return { load, save, upgrade, recentNames, keepNames };
+  return { load, save, upgrade, campaign, keepCampaign, dropMission, recentNames, keepNames };
 })();
 if (typeof module !== 'undefined') module.exports = Store;

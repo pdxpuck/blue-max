@@ -12,6 +12,8 @@ Play it at https://pdxpuck.github.io/blue-max/, or open `index.html` in a browse
 - `engine.js`: the rules. It also runs in Node, without a page
 - `ai.js`: how the computer pilots choose their moves
 - `planes.js`: plane data and maneuver schedules
+- `campaign.js`: the campaign: calendar, squadrons, pilots, missions and fates
+- `hq.js`: the campaign's headquarters page
 - `version.js`: the version number and what changed
 - `tools/build.js`: puts everything into one page for the site
 - `report.js`: packs a duel into a problem report and unpacks it
