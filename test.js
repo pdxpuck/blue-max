@@ -125,7 +125,7 @@ const shots = (r) => r.record.log.filter(l => l.shot).map(l => l.shot);
 // Each one is also replayed from its records, and its report has to rebuild it exactly.
 const R = require('./report.js'), St = require('./store.js'), J = (x) => JSON.parse(JSON.stringify(x));
 const T = Object.keys(B.P), al = T.filter(t => side(t) === 'allied'), ce = T.filter(t => side(t) === 'central'), pickN = (l, k, n) => Array.from({ length: n }, (_, i) => l[(k + i) % l.length]);
-const sizes = [[1, 1, 200], [2, 2, 24], [1, 3, 16], [4, 4, 8], [9, 9, 2]]; let n = 0, total = 0, last = null; const seen = {}, whys = {}, Sf = require('./scenarios.js'), fights = [];
+const sizes = [[1, 1, 200], [2, 2, 24], [1, 3, 16], [4, 4, 8], [9, 9, 2]]; let n = 0, total = 0, last = null; const done = [], seen = {}, whys = {}, Sf = require('./scenarios.js'), fights = [];
 for (const [a, c, count] of sizes) for (let i = 0; i < count; i++) fights.push([a, c, { rules: ['simplified', 'standard', 'advanced', 'nokills'][i % 4], seed: i, fuel: 1 + (i % 7 === 6), planes: [...crew(pickN(al, i, a), 'allied', i % 3 ? 'veteran' : 'rookie'), ...crew(pickN(ce, i * 3, c), 'central', i % 5 ? 'veteran' : 'ace')] }]);
 for (const s of Sf.LIST) for (let i = 0; i < (s.goal ? 12 : 1); i++) { const set = Sf.setup(s, null); set.planes.forEach((p, k) => { p.pilot.name = 'P' + k; p.pilot.style = 'balanced'; }); fights.push([s.allied.length, s.central.length, { ...set, seed: i + 1 }]); }
 for (const [a, c, setup] of fights) {
@@ -137,10 +137,23 @@ for (const [a, c, setup] of fights) {
   for (const p of g.planes) { assert(p.score >= 0); for (const k of ['engine', 'wings', 'fuselage', 'tail', 'fuel']) assert(p[k] >= 0); }
   for (const r of history) assert.deepStrictEqual(J(B.resolve({ ...g, over: null, turn: r.turn, rng: r.rng, planes: r.before, ...(r.goal ? { goal: r.goal } : {}) }, r.orders).record), J(r));
   if (g.over) { const s = B.summary(g); assert(s.finished && s.pilots.length === a + c && ['allied', 'central', null].includes(s.winner)); if (g.over.why) whys[setup.goal.kind + ' ' + g.over.why] = (whys[setup.goal.kind + ' ' + g.over.why] || 0) + 1; else assert(!g.planes.some(p => p.side === 'allied' && !p.out) || !g.planes.some(p => p.side === 'central' && !p.out)); }
-  total++; n += !!g.over; last = { v: 2, seat: 0, setup, game: g, history, sel: null, bursts: 'MMMM', tail: null, tails: [], orders: [] };
+  total++; n += !!g.over; last = { v: 2, seat: 0, setup, game: g, history, sel: null, bursts: 'MMMM', tail: null, tails: [], orders: [] }; if (g.over && total % 5 === 0) done.push(last);
 }
 assert.equal(n, total);
 assert.deepStrictEqual(J(St.upgrade(J(R.slim(last)))), J(last));
+// Saved battles: whatever the game writes reads back unchanged, and damaged or hostile ones are refused or made harmless.
+const Bt = require('./battles.js');
+(async () => {
+  for (const b of done) {
+    const s = await Bt.read(Bt.fromLink(Bt.toLink(await Bt.pack(b, { title: 'T', by: 'Me', at: 5 })))); assert.deepStrictEqual(s.history, J(b.history)); assert.deepStrictEqual(s.game, J(b.game)); assert.equal(s.by, 'Me');
+  }
+  const b = done[0], bad = async (f) => { const x = J(b); f(x); return Bt.read(await R.pack(x)); };
+  const x = await bad(s => { s.title = '<img src=x onerror=alert(1)>'; s.game.planes[0].pilot.name = '<b>"x"</b>'; s.game.planes[0].jamF = '<i>'; s.setup.tutorial = true; });
+  assert(!/[<>]/.test(JSON.stringify(x))); assert.equal(x.setup.tutorial, undefined);
+  for (const f of [s => { s.game.board.w = 1e6; }, s => { s.game.planes[0].type = 'constructor'; }, s => { s.history[0].after.pop(); }, s => { s.history[0].orders[0].code = '99S9'; }, s => { s.game.over = null; }, s => { s.seat = 77; }, s => { s.history[0].paths[0] = [['1', 2]]; }, s => { delete s.game.planes[0].pilot; }]) await assert.rejects(bad(f));
+  await assert.rejects(Bt.read('BM1:abcd')); await assert.rejects(Bt.read('hello')); assert.throws(() => Bt.fromLink('1.<b>'));
+  console.log('Saved battles check passed:', done.length, 'fights.');
+})().catch((e) => { console.error(e); process.exit(1); });
 R.pack(last).then(async (p) => {
   assert.deepStrictEqual(await R.unpack(p), J(last)); assert.deepStrictEqual(await R.unpack('Hello\n> ' + p.replace(/(.{70})/g, '$1\n> ') + '\n'), J(last));
   console.log(`Report check passed: ${last.game.planes.length} planes, ${last.history.length} turns in ${p.length} characters.`);

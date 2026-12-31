@@ -56,15 +56,16 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - tutorial.js holds the guided duel. Turns 1 to 4 are scripted with a fixed seed, and test.js flies them. It never touches a saved fight.
 - Ideas for if there are more players: a leaderboard across all players, and matchmaking.
 
-## Idea from JT: saved battles (2026-12-31, planned, timing not decided)
-- About 5 slots for epic fights. Players can replay a saved fight and share it with others.
-- Replay must not depend on the rules code. Each turn's record already holds positions, paths, hits and events, so
-  show those and never work them out again. Give the saved format a version number and read old ones through Store.upgrade().
-- Sharing: problem reports already pack a whole fight into text (report.js). A 30-turn duel is about 7,800 characters and
-  a ten-plane, 25-turn fight about 15,000. A link that long works in a browser, but many chat apps cut it, so test that first.
-  A small file to send is the safe fallback. Short links need a server, so they can come with accounts.
-- A shared fight opens as a replay only and never replaces the viewer's own fight in progress. Treat its text as untrusted:
-  pilot names and log text from it must be escaped before they reach the page.
+## Saved battles (JT's idea, built 2026-12-31)
+- STATUS: on branch claude/saved-battles, not on main and not live. `node test.js` passes. Nothing has been tried in a browser yet.
+  Next: check saving, all five slots full, replay, pause, link, file, a cut-off link, leaving a replay with a fight in progress, and a phone.
+  Then remove this status line and merge into main. After that comes the first campaign version.
+- battles.js: five slots in localStorage (blue-max-battles). ui.js plays them back with S.replay set, which never touches the fight in progress.
+- A replay shows the records and never works a turn out again, so rule changes don't alter old battles. If the record format
+  changes, bring old ones up to date in Store.upgrade().
+- Sharing is a link with the whole fight after #battle=, or a text file. A duel is around 5,000 characters and a ten-plane fight
+  around 15,000. Some chat apps cut links that long, which is why there is a file. Short links need a server, so they can come with accounts.
+- A shared battle is untrusted: Battles.read() strips markup and checks every value. Any new field that reaches the page needs a check there.
 
 ## Campaign plan (approved by JT, comes after the starting hex)
 - Raised by JT: does a downed pilot die, or can they walk away from a crash?

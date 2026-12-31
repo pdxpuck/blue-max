@@ -2,7 +2,12 @@
 // Packs a whole duel into a short block of text for problem reports, and unpacks it again.
 // Works in the page and in node (tools/read-report.js).
 const Report = (() => {
-  const bytes = async (stream) => new Uint8Array(await new Response(stream).arrayBuffer());
+  // Reads a whole stream, but gives up on anything far bigger than a fight could be.
+  async function bytes(stream, max = 3e7) {
+    const rd = stream.getReader(), out = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { rd.cancel(); throw new Error('Too much data.'); } out.push(value); }
+    const all = new Uint8Array(n); n = 0; for (const p of out) { all.set(p, n); n += p.length; } return all;
+  }
   const to64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
   const from64 = (t) => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   // Each turn starts where the last one ended, so only the first starting position is kept.
