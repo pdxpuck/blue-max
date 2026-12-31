@@ -56,6 +56,16 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - tutorial.js holds the guided duel. Turns 1 to 4 are scripted with a fixed seed, and test.js flies them. It never touches a saved fight.
 - Ideas for if there are more players: a leaderboard across all players, and matchmaking.
 
+## Idea from JT: saved battles (2026-12-31, planned, timing not decided)
+- About 5 slots for epic fights. Players can replay a saved fight and share it with others.
+- Replay must not depend on the rules code. Each turn's record already holds positions, paths, hits and events, so
+  show those and never work them out again. Give the saved format a version number and read old ones through Store.upgrade().
+- Sharing: problem reports already pack a whole fight into text (report.js). A 30-turn duel is about 7,800 characters and
+  a ten-plane, 25-turn fight about 15,000. A link that long works in a browser, but many chat apps cut it, so test that first.
+  A small file to send is the safe fallback. Short links need a server, so they can come with accounts.
+- A shared fight opens as a replay only and never replaces the viewer's own fight in progress. Treat its text as untrusted:
+  pilot names and log text from it must be escaped before they reach the page.
+
 ## Campaign plan (approved by JT, comes after the starting hex)
 - Raised by JT: does a downed pilot die, or can they walk away from a crash?
 - The BGG Excel game's campaign is no help here: a pilot shot down, crashed or captured is always replaced by a new one with no experience.
