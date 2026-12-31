@@ -81,7 +81,11 @@ dialog::backdrop{background:#000a}
 .team h3{font-size:19px}#sizes{grid-column:1/-1;display:flex!important;flex-wrap:wrap;gap:6px!important}#sizes button{flex:1 1 92px;padding:0 6px;font-size:15px}#sizes [aria-pressed=true]{background:var(--ink);color:#1b1e1a}
 #standings table{width:100%;border-collapse:collapse;margin-top:6px;font-size:15px}#standings th{color:var(--dim);font-weight:500;text-align:start}#standings td,#standings th{padding:1px 8px 1px 0}#standings :is(td,th):nth-child(n+3){text-align:end;padding-inline-end:0;width:54px}
 #standings button{min-height:34px;padding:0 0 0 9px;background:none;border:0;border-inline-start:4px solid;border-radius:0;text-align:start}#standings button:disabled{opacity:1}#standings small{color:var(--dim);margin-inline-start:8px;font-size:13.5px}
-#standings .me button{border-color:var(--blue)}#standings .mate button{border-color:#58b3b3}#standings .foe button{border-color:var(--red)}.outed{opacity:.6}
+#standings .me button{border-color:var(--blue)}#standings .mate button{border-color:#58b3b3}#standings .foe button{border-color:var(--red)}.skull{flex:none;width:26px;height:26px;color:#fff;--hole:#1b1e1a;vertical-align:-6px}h2 .skull{margin-inline-end:8px}
+#standings button{display:flex;align-items:center;gap:8px}#standings small{display:block;margin:0;line-height:1.2}
+#standings .outed button{border-color:#8b8d84;border-inline-start-style:dotted;padding-block:4px}#standings .outed .name{text-decoration:line-through;color:var(--dim)}#standings .outed td{color:var(--dim)}
+#standings .down td{background:#111310}#standings .down small{color:#fff;font-weight:600}
+#cards .down{background:#111310}#cards .outed .top>svg{filter:grayscale(1);opacity:.55}#cards .down .tags span:first-child{background:#fff;color:#1b1e1a;font-weight:600}
 #cards .mate{border-inline-start:4px solid #58b3b3}#cards .foe{border-inline-start:4px solid var(--red)}#cards .me{border-inline-start:4px solid var(--blue)}
 #hint button{min-height:38px;margin:4px 4px 0 0}#skip{flex:0 1 150px}#skip[hidden],#standings[hidden],#panel[hidden]{display:none}#bursts[hidden]{display:none!important}
 .go{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.go .main{background:var(--red);border-color:var(--red)}
