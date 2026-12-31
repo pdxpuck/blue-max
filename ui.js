@@ -314,6 +314,8 @@ function drawChart() {
   for (const [lo, hi, plus] of ROWS) {
     const row = all.map(BM.move).filter(m => (m.num >= lo && m.num <= hi) || m.num === plus);
     if (!row.length) continue;
+    if (lo === 1) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Stall: 1 in 3 falls into a spin</div>`;
+    if (lo === 6) html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Normal flight</div>`;
     if (lo >= 27 && !ruled) { ruled = true; html += `<div class="rule" style="grid-area:${line++}/1/auto/-1">Restricted</div>`; }
     html += row.map(m => { const ok = on && L.ok.includes(m.code); return `<button class="mv" style="grid-area:${line}/${place(m)}" data-c="${m.code}"${ok && ask === m.code ? ' data-ask' : ''} aria-disabled="${!ok}" aria-pressed="${S.sel === m.code}">${mini(m.code)}${m.code}</button>`; }).join(''); line++;
   }
@@ -327,7 +329,7 @@ function drawChart() {
   else if (exit) w.textContent = `This flies you off the map and ends ${many() ? 'your part in the fight' : 'the duel'}.` + (exit === (me().side === 'allied' ? 'west' : 'east') ? ' It is your home edge.' : ' It is the wrong edge, so your score is halved.');
   else if (L.forced === 'stall' && !S.game.over) w.textContent = 'Nothing else is flyable this turn, so the plane has to stall.';
   else if (L.forced === 'spin') w.textContent = 'You are in a spin. You recover on a roll of 3 or more.';
-  else if (S.sel) { const m = BM.move(S.sel); w.textContent = `Speed ${m.speed}, ${BM.gliding(me()) ? 'gliding, no fuel used' : `uses ${m.speed} fuel`}.${m.stall ? ' A stall risks a spin on a 5 or 6.' : ''} ${oddsLine(S.sel)}`; }
+  else if (S.sel) { const m = BM.move(S.sel); w.textContent = `Speed ${m.speed}, ${BM.gliding(me()) ? 'gliding, no fuel used' : `uses ${m.speed} fuel`}.${m.stall ? ' This is a stall: it falls into a spin on a roll of 5 or 6.' : ''} ${oddsLine(S.sel)}`; }
   else if (lesson() && !lesson().free) w.textContent = '';
   else w.textContent = S.game.over ? '' : 'Faded maneuvers are not legal this turn. Tap one to see why.';
 }
@@ -850,7 +852,8 @@ function writeReport() {
   $('bugOut').value = `Blue Max: problem report\nFrom: ${d.name || '(no name)'}\nWhat went wrong: ${d.text || '(nothing written)'}\n
 Fight: ${S.game.planes.map(p => `${who(p)} in ${BM.P[p.type].name} (${p.side}${p.pilot.level ? ', ' + p.pilot.level : ''})`).join('; ')}. Rules: ${RULES[S.game.rules].split(':')[0]}, fuel x${S.setup.fuel}
 ${Scenarios.get(S.setup.scenario) ? `Scenario: ${Scenarios.get(S.setup.scenario).name}\n` : ''}Turns flown: ${S.history.length}${view === null ? '' : `, looking back at turn ${S.history[view].turn}`}${S.game.over ? ', fight over' : ''}
-Under the map: ${plain($('report').innerHTML.replace(/<\/(p|h2|button)>/g, ' ')).replace(/\s+/g, ' ').trim()}
+Under the map: ${plain($('report').innerHTML.replace(/<button.*?<\/button>/g, '').replace(/<\/(p|h2|button)>/g, ' ')).replace(/\s+/g, ' ').trim()}
+Game version: ${document.lastModified}
 Browser: ${navigator.userAgent}, window ${innerWidth}x${innerHeight}${oops.length ? '\nErrors: ' + oops.join('; ') : ''}\n
 Duel data, please keep this part:\n${packed}\n`;
 }
