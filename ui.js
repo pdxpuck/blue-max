@@ -453,7 +453,7 @@ function report() {
   if (g.over && view === null) {
     const won = g.over.side === null ? 'A draw' : g.over.side === me().side ? (many() ? 'Your side wins' : 'You win') : many() ? 'The enemy wins' : `${foes()[0].pilot.name} wins`, top = g.planes[g.over.best];
     const points = many() ? `Top pilot: ${who(top)}, with ${top.score} points${top.kills ? ` and ${top.kills} kill${top.kills > 1 ? 's' : ''}` : ''}.` : `Points: ${me().score} to ${foes()[0].score}.`;
-    o += `${S.setup.tutorial || S.replay ? '' : `<button id="another">New fight</button><button id="rematch">Fly it again</button><button id="keep"${S.kept ? ' disabled' : ''}>${S.kept ? 'Battle saved' : 'Save this battle'}</button>`}<p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
+    o += `${S.setup.tutorial || S.replay ? '' : `<div class="ends"><button id="another">New fight</button><button id="rematch">Fly it again</button><button id="keep"${S.kept ? ' disabled' : ''}>${S.kept ? 'Battle saved' : 'Save this battle'}</button></div>`}<p><h2>${won}</h2>${goalEnd()} ${ends.map(l => ending(rec.after[l.seat], l, rec)).join(' ')} ${points}</p>`;
   }
   const shots = rec.log.filter(l => l.shot).map(l => l.shot), mine = shots.filter(s => s.seat === S.seat), atMe = shots.filter(s => s.target === S.seat), rest = shots.filter(s => !mine.includes(s) && !atMe.includes(s));
   if (!rec.before[S.seat].out) { if (mine.length) mine.forEach(s => p(shotLine(s, rec)[0])); else p(`You had no shot: ${BM.noShot(rec, S.seat)}.`); }
@@ -508,7 +508,7 @@ function drawRest() {
   else if (can.length) o.push(`You can tail one of these planes and see which way it goes next. Your choice stands for this turn. ${can.map(e => `<button data-tail="${e.seat}">Tail ${e.pilot.name}</button>`).join(' ')}`);
   if (after.length) o.push(`${list(after)} ${after.length > 1 ? 'are in position to tail you and may' : many() ? 'is in position to tail you and may' : 'is tailing you and will'} see whether you go left, straight or right.`);
   t.hidden = !!g.over || !!me().out || !o.length; t.innerHTML = o.map(x => `<div>${x}</div>`).join('');
-  $('status').textContent = S.placing ? 'Choose where you start' : busy ? 'Planes are moving' : g.over ? `The ${many() ? 'fight' : 'duel'} is over` : me().out ? `Turn ${g.turn}: the fight goes on without you` : `Turn ${g.turn}: choose your maneuver`;
+  $('status').textContent = S.placing ? 'Choose where you start' : S.replay ? 'Watching a replay' : busy ? 'Planes are moving' : g.over ? `The ${many() ? 'fight' : 'duel'} is over` : me().out ? `Turn ${g.turn}: the fight goes on without you` : `Turn ${g.turn}: choose your maneuver`;
 }
 function drawBursts() {
   $('bursts').innerHTML = [['0–1 hex', 1], ['2 hexes', 2], ['3 hexes', 3]].map(([l, k]) => `<label data-burst="${k}">Burst, ${l}<select id="b${k}">${[['S', 'Short'], ['M', 'Medium'], ['L', 'Long']].map(([v, n]) => `<option value="${v}"${S.bursts[k] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('');
@@ -571,7 +571,7 @@ function skip() {
 }
 function play(rec, then, after) {
   busy = true; leaveMap(); const keep = S.game, h = S.history;
-  drawChart(); if ($('cNext')) $('cNext').disabled = true; if (!S.replay) $('commit').textContent = 'Planes are moving'; $('status').textContent = 'Planes are moving'; $('hint').hidden = $('alarm').hidden = true; $('why').textContent = ''; $('report').innerHTML = `<p>${many() ? 'All' : 'Both'} planes are moving.</p>`;
+  drawChart(); if ($('cNext')) $('cNext').disabled = true; if (!S.replay) $('commit').textContent = 'Planes are moving'; if (!S.replay) $('status').textContent = 'Planes are moving'; $('hint').hidden = $('alarm').hidden = true; $('why').textContent = ''; $('report').innerHTML = `<p>${many() ? 'All' : 'Both'} planes are moving.</p>`;
   for (const id of ['first', 'back', 'again', 'fwd', 'live']) $(id).disabled = true;
   animate(rec, () => { busy = false; if (S.game !== keep) return; view = then; draw(); if (after) after(); });
 }
@@ -660,10 +660,11 @@ function roll() {
   if (rolling) { rolling = false; $('commit').textContent = 'Pausing after this turn'; return; }
   if (busy) return; const end = S.history.length - 1, keep = S;
   const next = (k) => play(S.history[k], k >= end ? null : k, () => { if (S !== keep || !rolling) return; if (k >= end) { rolling = false; draw(); } else setTimeout(() => { if (S === keep && rolling && !busy) next(k + 1); else if (S === keep && !busy) draw(); }, still.matches ? 900 : 250); });
-  rolling = true; const from = S.fresh || view === null ? 0 : view + 1; S.fresh = false; next(from);
+  rolling = true; $('coach').hidden = true; const from = S.fresh || view === null ? 0 : view + 1; S.fresh = false; next(from);
 }
 function drawBanner() {
-  const el = $('coach'), r = S.replay; el.hidden = false; $('stage').classList.remove('taught');
+  const el = $('coach'), r = S.replay; el.hidden = rolling || (!S.fresh && view !== null); // out of the way while watching
+  $('stage').classList.remove('taught');
   el.innerHTML = `<h2>${r.title}</h2><p>${r.by ? `You are watching from ${r.by}'s cockpit, so "you" means ${r.by}.` : r.outside ? 'You are watching from the cockpit of the pilot who shared this.' : 'You are watching one of your saved battles.'} ${sayDate(r.at)}</p><div>${r.outside ? `<button id="bKeep"${r.kept ? ' disabled' : ''}>${r.kept ? 'Saved' : 'Save to my battles'}</button>` : ''}<button id="bList">Saved battles</button></div>`;
   if ($('bKeep')) $('bKeep').onclick = keepFight; $('bList').onclick = () => openBattles();
 }

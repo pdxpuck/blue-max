@@ -57,14 +57,11 @@ Online rules page: https://youplayit.net/play/bm_GameRulesFull.asp
 - Ideas for if there are more players: a leaderboard across all players, and matchmaking.
 
 ## Saved battles (JT's idea, built 2026-12-31)
-- STATUS: on branch claude/saved-battles, not on main and not live. `node test.js` passes. Nothing has been tried in a browser yet.
-  Next: check saving, all five slots full, replay, pause, link, file, a cut-off link, leaving a replay with a fight in progress, and a phone.
-  Then remove this status line and merge into main. After that comes the first campaign version.
 - battles.js: five slots in localStorage (blue-max-battles). ui.js plays them back with S.replay set, which never touches the fight in progress.
 - A replay shows the records and never works a turn out again, so rule changes don't alter old battles. If the record format
   changes, bring old ones up to date in Store.upgrade().
 - Sharing is a link with the whole fight after #battle=, or a text file. A duel is around 5,000 characters and a ten-plane fight
-  around 15,000. Some chat apps cut links that long, which is why there is a file. Short links need a server, so they can come with accounts.
+  15,000 or more. Some chat apps cut links that long, which is why there is a file. Short links need a server, so they can come with accounts.
 - A shared battle is untrusted: Battles.read() strips markup and checks every value. Any new field that reaches the page needs a check there.
 
 ## Campaign plan (approved by JT, comes after the starting hex)
